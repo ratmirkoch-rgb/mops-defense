@@ -36,7 +36,7 @@ func main() {
 	}
 	w := webview.NewWithOptions(webview.WebViewOptions{
 		DataPath: filepath.Join(dir, "WebView2"), AutoFocus: true,
-		WindowOptions: webview.WindowOptions{Title: "Мопс на страже", Center: true, Width: 1152, Height: 648, IconId: 1},
+		WindowOptions: webview.WindowOptions{Title: "Мопс на страже 2.0.0", Center: true, Width: 1152, Height: 648, IconId: 1},
 	})
 	if w == nil {
 		message("Не удалось открыть игру. Проверьте установку Microsoft Edge WebView2 Runtime.")
@@ -44,11 +44,14 @@ func main() {
 	}
 	defer w.Destroy()
 	w.SetSize(720, 405, webview.HintMin)
-	path := filepath.Join(dir, "progress.json")
-	data, _ := os.ReadFile(path)
+	path := filepath.Join(dir, "campaign-v2.json")
+	data, readErr := os.ReadFile(path)
+	if os.IsNotExist(readErr) {
+		data, _ = os.ReadFile(filepath.Join(dir, "progress.json"))
+	}
 	initial, _ := json.Marshal(string(data))
 	err = w.Bind("writeCheckpoint", func(s string) bool {
-		if len(s) > 256 || !json.Valid([]byte(s)) {
+		if len(s) > 4096 || !json.Valid([]byte(s)) {
 			return false
 		}
 		tmp := path + ".tmp"
