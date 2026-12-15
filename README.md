@@ -2,6 +2,8 @@
 
 Пиксельная стратегия для Windows 10 и 11 x64. Защити замок от пяти армий. На каждом уровне четыре волны и свой босс.
 
+**[Скачать игру для Windows x64](https://github.com/ratmirkoch-rgb/mops-defense/releases/latest/download/MopsDefense-Windows-x64.zip)**
+
 ## Запуск
 
 Распакуй архив и запусти **MopsDefense.exe**. Устанавливать игру и входить в аккаунт не нужно. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), который обычно уже есть в Windows. Можно также открыть файл `index.html` из исходников в современном браузере.
