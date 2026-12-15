@@ -1,0 +1,16 @@
+{
+  "name": "MopsDefense",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {"$className": "Workspace", "$properties": {"Gravity":196.2}},
+    "ReplicatedStorage": {
+      "Pug": {"$path": "src/shared"},
+      "PugEvent": {"$className":"RemoteEvent"}
+    },
+    "ServerScriptService": {"Game": {"$path":"src/server"}},
+    "StarterPlayer": {"$className":"StarterPlayer","StarterPlayerScripts": {
+      "$className":"StarterPlayerScripts",
+      "Mops": {"$path":"src/client"}
+    }}
+  }
+}

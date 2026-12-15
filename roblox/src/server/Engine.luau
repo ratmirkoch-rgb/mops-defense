@@ -1,0 +1,756 @@
+local B = if game
+	then require(game:GetService("ReplicatedStorage"):WaitForChild("Pug"):WaitForChild("Book"))
+	else require("../shared/Book")
+local E = {}
+local floor, min, max, abs = math.floor, math.min, math.max, math.abs
+local function valid(x, lo, hi)
+	return type(x) == "number" and x % 1 == 0 and x >= lo and x <= hi
+end
+local function has(list, i)
+	return table.find(list, i) ~= nil
+end
+function E.new(data)
+	local p = {
+		v = 1,
+		gold = 0,
+		level = 1,
+		rank = 0,
+		skin = 1,
+		dog = 1,
+		hat = 1,
+		scarf = 1,
+		dogs = { 1 },
+		cards = { 1, 2, 3, 4 },
+		deck = { 1, 2, 3, 4 },
+		mods = {},
+		stars = {},
+	}
+	if type(data) == "table" and data.v == 1 then
+		for k, limit in pairs({ gold = 999999999, level = 100, rank = 10, skin = 11, dog = 8, hat = 7, scarf = 7 }) do
+			if valid(data[k], if k == "gold" or k == "rank" then 0 else 1, limit) then p[k] = data[k] end
+		end
+		for k, limit in pairs({ dogs = 8, cards = 30, mods = 8 }) do
+			for _, i in ipairs(data[k] or {}) do
+				if valid(i, 1, limit) and not has(p[k], i) then table.insert(p[k], i) end
+			end
+		end
+		if not has(p.dogs, p.dog) then p.dog = 1 end
+		p.skin = min(p.skin, p.rank + 1)
+		local deck = {}
+		for _, i in ipairs(data.deck or {}) do
+			if has(p.cards, i) and not has(deck, i) then table.insert(deck, i) end
+		end
+		if #deck == 4 then p.deck = deck end
+		for i, s in ipairs(data.stars or {}) do
+			if i <= 100 and valid(s, 1, 3) then p.stars[i] = s end
+		end
+	end
+	return { p = p, dirty = false, seq = 0 }
+end
+local function note(g, s)
+	g.seq += 1
+	g.msg = s
+end
+local function store(g, cost)
+	if g.p.gold < cost then
+		note(g, "Не хватает золота")
+		return false
+	end
+	g.p.gold -= cost
+	g.dirty = true
+	return true
+end
+local function fx(b, k, x, y, u, v, col)
+	if #b.fx < 42 then table.insert(b.fx, { k, floor(x), floor(y), floor(u), floor(v), col }) end
+end
+local function spawn(b, i, s, child)
+	local n = b.n
+	local a = B.enemy[i]
+	local hp = floor(a[2] * (1.12 + 0.111 * n + 0.17 * b.wave) * (child and 0.43 or 1))
+	if not B.isBoss(n) and n > 10 then hp = floor(hp * (1 + math.min(0.38, (n - 10) * 0.006))) end
+	if i == 7 then hp = math.floor(720 + n * 106 + n * n * 0.30) end
+	local x, y = B.pos(b.path, s)
+	b.nextId += 1
+	table.insert(
+		b.units,
+		{
+			id = b.nextId,
+			i = i,
+			s = s,
+			x = x,
+			y = y,
+			hp = hp,
+			life = hp,
+			child = child,
+			slow = 0,
+			stun = 0,
+			burn = 0,
+			dot = 0,
+			weak = 0,
+			fear = 0,
+			armor = i == 9 and hp * 0.44 or 0,
+			phase = 0,
+			cd = 3.5,
+			cast = 0,
+			age = 0,
+			melee = 0,
+		}
+	)
+	if i == 7 then
+		b.speech = "Он что, съел весь мешок корма?!"
+		b.talk = 3
+	end
+end
+local function start(g, n)
+	local path, len = B.path(n)
+	local p = g.p
+	local hp = 100 + p.rank * 14
+	local b = {
+		n = n,
+		path = path,
+		len = len,
+		wave = 1,
+		coins = B.budget(n) + (p.dog == 4 and 30 or 0),
+		nextId = 0,
+		hp = hp,
+		maxHP = hp,
+		time = 0,
+		units = {},
+		towers = {},
+		fx = {},
+		running = false,
+		paused = false,
+		speed = 1,
+		over = "",
+		guard = 0,
+		shieldCD = 0,
+		gas = 0,
+		freeze = 0,
+		fire = 0,
+		attack = 0,
+		mods = table.create(8, 0),
+		wall = 0,
+		haste = 0,
+		spawn = 0,
+		queue = {},
+		reward = 0,
+		stars = 0,
+		speech = "За мной крепость. И мой обед.",
+		talk = 3,
+	}
+	g.b = b
+	for j = 0, 3 do
+		spawn(b, if n > 8 and j == 0 then 9 else 1, 146 - j * 40)
+	end
+end
+local function launch(b)
+	b.running = true
+	local n, w = b.n, b.wave
+	local order = { 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 6 }
+	local cap = min(#order, 3 + floor(n / 3) + w)
+	local count = 10 + w * 3 + floor(n * 0.18) + (B.isBoss(n) and 3 or 0)
+	b.queue = {}
+	for j = 1, count do
+		local i = order[1 + ((j * 13 + floor(j / 4) + n + w) % cap)]
+		if j % 6 == 0 then i = order[min(cap, 3 + B.zone(n))] end
+		if n > 15 and j % 9 == 0 then i = 9 end
+		table.insert(b.queue, i)
+	end
+	if B.isBoss(n) and w == 3 then table.insert(b.queue, math.floor(count * 0.57), 7) end
+	b.spawn = 0.45
+end
+local function hurt(b, e, d, pierce)
+	if e.hp <= 0 then return end
+	if e.weak > 0 then
+		d *= 1.55
+	end
+	if not pierce and e.armor > 0 then
+		local block = min(e.armor, d)
+		e.armor -= block
+		d -= block
+	end
+	e.hp -= d
+	if e.hp <= 0 then
+		if not e.child then
+			b.coins += if e.i == 7 then 12 elseif e.life > 450 then 5 else 3
+		end
+		fx(b, "pop", e.x, e.y, 0, 0, "FFE16B")
+		if e.i == 13 and not e.child then
+			spawn(b, 2, e.s, true)
+			spawn(b, 2, max(0, e.s - 26), true)
+		end
+	end
+end
+local function stun(e, t)
+	e.stun = max(e.stun, t * (if e.i == 7 then 0.14 else 1))
+end
+local function ignite(e, d)
+	e.dot = max(e.dot, d)
+	e.burn = 2.7
+end
+local function push(e, d)
+	e.s = max(0, e.s - d * (if e.i == 7 then 0.09 else 1))
+end
+local function damage(b, d)
+	if b.guard > 0 then
+		b.speech = "Лапки целы. Все четыре!"
+		b.talk = 2
+		return false
+	end
+	b.hp = max(0, b.hp - d)
+	b.speech = "Эй! Там же моя миска!"
+	b.talk = 2
+	fx(b, "pop", 1750, 524, 0, 0, "FF4B50")
+	if b.hp <= 0 then
+		b.over = "lost"
+		b.running = false
+	end
+	return true
+end
+local function ability(b, e)
+	local k = b.n / 5
+	local hit = floor(17 + k * 1.6 + e.phase * 5)
+	fx(b, "bolt", e.x, e.y, 1750, 500, "FF586D")
+	if not damage(b, hit) then return end
+	if k == 1 or k == 7 or k == 18 then e.s = min(e.s + 96, b.len) end
+	if k == 2 or k == 6 or k == 11 or k == 18 then
+		for _, t in ipairs(b.towers) do
+			if k == 6 or (t.x - e.x) ^ 2 + (t.y - e.y) ^ 2 < 330 ^ 2 then t.frozen = 2.1 end
+		end
+	end
+	if k == 3 or k == 15 or k == 17 or k == 20 then b.fire = 4 end
+	if k == 4 or k == 8 or k == 14 or k == 20 then
+		for j = 1, 3 do
+			spawn(b, if k == 4 then 3 else 11, e.s - j * 26, true)
+		end
+	end
+	if k == 5 or k == 13 then e.armor = e.life * 0.095 end
+	if k == 7 or k == 9 or k == 16 or k == 20 then b.haste = 4 end
+	if k == 10 or k == 19 then e.hp = min(e.life, e.hp + e.life * 0.07) end
+	if k == 12 or k == 13 or k == 19 then b.freeze = 5 end
+	if k == 15 then damage(b, 10) end
+end
+local function move(b, e, dt, p)
+	if e.hp <= 0 then return end
+	e.age += dt
+	e.slow -= dt
+	e.stun -= dt
+	e.weak -= dt
+	e.fear -= dt
+	e.cd -= dt
+	e.melee -= dt
+	if e.burn > 0 then
+		e.burn -= dt
+		hurt(b, e, e.dot * dt * (if p.dog == 2 then 1.35 else 1))
+		if e.hp <= 0 then return end
+	else
+		e.dot = 0
+	end
+	local i = e.i
+	if e.elite and b.n >= 7 then
+		-- Captains telegraph one volley, then periodically fire again in later regions.
+		if e.cast > 0 then
+			e.cast -= dt
+			if e.cast <= 0 then
+				fx(b, "bolt", e.x, e.y, 1750, 500, "FF8844")
+				damage(b, 13 + floor(b.n * 0.21) + b.wave)
+				e.volley = if b.n >= 36 then 15 else math.huge
+			end
+		elseif e.age >= e.volley then
+			e.cast = 2.4
+			e.volley = math.huge
+			e.age = 0
+		end
+	end
+	if i == 7 then
+		if e.phase < 2 and e.hp <= e.life * (2 - e.phase) / 3 then
+			e.phase += 1
+			e.armor = max(e.armor, e.life * (0.035 + b.n * 0.00035))
+			for j = 1, 2 + e.phase do
+				spawn(b, if e.phase == 1 then 9 else 10, e.s - j * 25, true)
+			end
+			b.speech = if e.phase == 1
+				then "Он позвал друзей!"
+				else "Теперь он совсем злой!"
+			b.talk = 2
+		end
+		if e.cast > 0 then
+			e.cast -= dt
+			if e.cast <= 0 then
+				ability(b, e)
+				e.cd = 8.9 - e.phase * 0.95 - b.n * 0.012
+			end
+		elseif e.cd <= 0 then
+			e.cast = 2.35
+			e.cd = 99
+		end
+	elseif i == 8 and e.cd <= 0 then
+		e.cd = 4
+		for _, q in ipairs(b.units) do
+			if q.hp > 0 and q.i ~= 7 and abs(q.s - e.s) < 100 then q.hp = min(q.life, q.hp + q.life * 0.12) end
+		end
+	elseif i == 12 and e.cd <= 0 then
+		e.cd = 4.5
+		for _, t in ipairs(b.towers) do
+			if (t.x - e.x) ^ 2 + (t.y - e.y) ^ 2 < 112 ^ 2 then t.frozen = 0.95 end
+		end
+	end
+	local v = B.enemy[i][3] * (1 + 0.0038 * b.n)
+	if i == 7 then
+		v *= 1 + e.phase * 0.18
+	end
+	if i == 10 and e.hp < 0.5 * e.life or i == 11 and e.age % 3 < 0.8 or b.haste > 0 then
+		v *= 1.45
+	end
+	if e.slow > 0 and i ~= 12 then
+		v *= if i == 7 then 0.85 else 0.50
+	end
+	if has(p.mods, 3) and e.s > b.len - 150 then
+		v *= if i == 7 then 0.81 else 0.58
+	end
+	if e.fear > 0 then
+		v = -62
+	elseif e.stun > 0 then
+		v = 0
+	end
+	e.s = math.clamp(e.s + v * dt, 0, b.len)
+	e.x, e.y = B.pos(b.path, e.s)
+	if e.s >= b.len then
+		if i == 7 then
+			if e.melee <= 0 then
+				e.melee = 2.15
+				damage(b, 42 + floor(b.n * 0.5))
+			end
+		else
+			e.hp = 0
+			damage(b, B.enemy[i][4] + floor(b.n / 14))
+		end
+	end
+end
+
+local function attack(b, t, p)
+	local a = B.cards[t.card]
+	local r = (a[4] + (t.rank - 1) * 13) * (if p.dog == 7 then 1.1 else 1)
+	local targets = {}
+	for _, e in ipairs(b.units) do
+		if e.hp > 0 and (e.x - t.x) ^ 2 + (e.y - t.y) ^ 2 <= r * r then table.insert(targets, e) end
+	end
+	if #targets == 0 then return end
+	local e = targets[1]
+	local i = a[8]
+	local d = a[5] * (1 + (t.rank - 1) * 0.77)
+	t.cd = a[6] / (1 + (t.rank - 1) * 0.1)
+	if t.rapid > 0 then
+		t.cd *= 0.55
+	end
+	t.shots += 1
+	local surge = t.shots >= a[7] - (p.dog == 8 and 1 or 0)
+	if surge then
+		t.shots = 0
+		fx(b, "surge", t.x, t.y - 64, t.card, 0, B.colors[a[2]])
+	end
+	local col = B.colors[a[2]]
+	fx(b, "shot", t.x, t.y - 42, e.x, e.y - 10, col)
+	if i == 4 or i == 13 or i == 18 then
+		for j = 1, min(#targets, if surge then #targets else 3) do
+			local q = targets[j]
+			if surge and i == 18 then q.armor = 0 end
+			if surge and i == 13 then ignite(q, d) end
+			if j > 1 then fx(b, "bolt", targets[j - 1].x, targets[j - 1].y, q.x, q.y, col) end
+			hurt(b, q, d * (if surge then 1.65 else 0.81))
+		end
+		return
+	end
+	local splash = (
+		{ [2] = 58, [3] = 49, [5] = 56, [7] = 55, [8] = 46, [10] = 69, [15] = 53, [17] = 56, [21] = 55, [24] = 54, [25] = 48, [26] = 48 }
+	)[i]
+	for j, q in ipairs(targets) do
+		local near = abs(q.s - e.s) < (splash or 0) * (if surge then 1.7 else 1)
+		if j == 1 or near then
+			if i == 3 or i == 16 then q.slow = 1.6 end
+			if i == 7 then push(q, 14) end
+			if i == 5 or i == 8 or i == 21 or i == 26 then ignite(q, d * 0.42) end
+			hurt(b, q, d * (if i == 9 and q.i == 7 then 2 else 1), i == 6)
+		end
+	end
+	if not surge then return end
+	fx(b, "pop", e.x, e.y, 0, 0, col)
+	if i == 12 then t.rapid = 2 end
+	if i == 29 then
+		local biggest = e
+		for _, q in ipairs(targets) do
+			if q.hp > biggest.hp then biggest = q end
+		end
+		hurt(b, biggest, d * 6, true)
+		fx(b, "bolt", t.x, t.y, biggest.x, biggest.y, col)
+		return
+	end
+	if i == 1 or i == 9 then
+		for j = 1, if i == 1 then 3 else 5 do
+			hurt(b, targets[j] or e, d * 0.64)
+		end
+		return
+	end
+	for j, q in ipairs(targets) do
+		if q.hp <= 0 then continue end
+		local near = abs(q.s - e.s) < 105
+		if i == 2 and near then
+			stun(q, 0.85)
+			hurt(b, q, d)
+		elseif i == 3 and near then
+			stun(q, 2)
+			hurt(b, q, d)
+		elseif (i == 5 or i == 20) and near then
+			q.weak = 4
+			hurt(b, q, d)
+		elseif i == 6 and j == 1 then
+			hurt(b, q, d * 2, true)
+		elseif i == 7 and near then
+			push(q, 62)
+			hurt(b, q, d)
+		elseif (i == 8 or i == 26) and near then
+			ignite(q, d * (if i == 8 then 1.3 else 0.65))
+			hurt(b, q, d)
+		elseif i == 10 and abs(q.s - e.s) < 150 then
+			hurt(b, q, d * 1.2)
+		elseif i == 11 and j <= 3 then
+			stun(q, 1.1)
+			hurt(b, q, d)
+		elseif i == 14 and (j == 1 or j == #targets) then
+			hurt(b, q, d * 2.3)
+		elseif i == 15 then
+			stun(q, 1.15)
+			hurt(b, q, d)
+		elseif i == 16 then
+			q.slow = 3
+			q.weak = 2
+		elseif i == 17 and near then
+			push(q, 44)
+			stun(q, 0.6)
+			hurt(b, q, d)
+		elseif i == 19 and j <= 6 then
+			hurt(b, q, d * 1.5)
+		elseif i == 21 and near then
+			hurt(b, q, d * 1.5)
+			if q.hp <= 0 then b.hp = min(b.maxHP, b.hp + 3) end
+		elseif i == 22 and abs(q.s - e.s) < 135 then
+			hurt(b, q, d * 2.5)
+		elseif i == 23 and (j == 1 or q.i == 7) then
+			hurt(b, q, d * (if q.i == 7 then 4 else 2), true)
+		elseif i == 24 then
+			hurt(b, q, d * 2)
+		elseif i == 25 then
+			push(q, 50)
+			hurt(b, q, d * 1.3)
+		elseif i == 27 and j == 1 then
+			push(q, 160)
+			hurt(b, q, d * 2)
+		elseif i == 28 then
+			stun(q, 1.7)
+			hurt(b, q, d)
+		elseif i == 30 then
+			hurt(b, q, if q.hp < q.life * 0.30 and q.i ~= 7 then q.hp + q.armor else d * 1.3)
+		end
+	end
+end
+local function defend(b, p, dt)
+	local rank = p.rank
+	if b.freeze > 0 then return end
+	if b.attack <= 0 then
+		for _, e in ipairs(b.units) do
+			if e.hp > 0 and b.len - e.s <= 177 + rank * 9 then
+				b.attack = 0.7 / (1 + 0.08 * rank)
+				hurt(b, e, 16 + rank * 10)
+				fx(b, "shot", 1750, 450, e.x, e.y, "FFE077")
+				break
+			end
+		end
+	end
+	for _, i in ipairs(p.mods) do
+		b.mods[i] -= dt
+		if b.mods[i] > 0 then continue end
+		local a = B.talents[i]
+		local first = nil
+		for _, q in ipairs(b.units) do
+			if q.hp <= 0 or b.len - q.s > a[5] then continue end
+			if not first then
+				first = q
+				b.mods[i] = a[7]
+				fx(b, "bolt", 1695, 500, q.x, q.y, if i == 8 then "FF6437" else "71DEFA")
+			end
+			if i == 1 then
+				b.wall += 1
+				if b.wall % 3 == 0 then stun(q, 1.3) end
+			elseif i == 2 then
+				ignite(q, 23)
+			elseif i == 3 then
+				q.slow = 1.6
+				push(q, 50)
+			elseif i == 5 then
+				stun(q, 0.63)
+			elseif i == 6 then
+				push(q, 46)
+				stun(q, 0.9)
+			elseif i == 7 then
+				q.armor = 0
+				q.weak = 2
+			elseif i == 8 then
+				ignite(q, 49)
+			end
+			if i ~= 4 and i ~= 7 or first.s - q.s < 92 then hurt(b, q, a[6]) end
+			if i == 1 then break end
+		end
+	end
+end
+function E.step(g, dt)
+	local b = g.b
+	if not b or b.paused or not b.running or b.over ~= "" then return end
+	local p = g.p
+	b.time += dt
+	b.talk -= dt
+	b.guard -= dt
+	b.gas -= dt
+	b.freeze -= dt
+	b.shieldCD -= dt
+	b.attack -= dt
+	b.haste -= dt
+	if b.fire > 0 then
+		local nextFire = max(0, b.fire - dt)
+		if math.ceil(nextFire) < math.ceil(b.fire) then damage(b, 4) end
+		b.fire = nextFire
+		if b.over ~= "" then return end
+	end
+	b.spawn -= dt
+	if #b.queue > 0 and b.spawn <= 0 then
+		spawn(b, table.remove(b.queue, 1), 0)
+		if #b.queue == 0 and not B.isBoss(b.n) then
+			local captain = b.units[#b.units]
+			captain.hp = math.floor((150 + b.n * 27) * (0.55 + 0.15 * b.wave))
+			captain.life = captain.hp
+			captain.armor = captain.hp * 0.24
+			captain.elite = true
+			captain.volley = 5.5
+		end
+		b.spawn = max(0.38, 0.77 - b.n * 0.0026 - b.wave * 0.05)
+	end
+	for i = 1, #b.units do
+		move(b, b.units[i], dt, p)
+		if b.over ~= "" then return end
+	end
+	table.sort(b.units, function(a, c)
+		return a.s > c.s
+	end)
+	for _, t in ipairs(b.towers) do
+		t.cd -= dt
+		t.frozen -= dt
+		t.rapid -= dt
+		if t.cd <= 0 and t.frozen <= 0 then attack(b, t, p) end
+	end
+	defend(b, p, dt)
+	for j = #b.units, 1, -1 do
+		if b.units[j].hp <= 0 then table.remove(b.units, j) end
+	end
+	if #b.units + #b.queue == 0 then
+		b.running = false
+		if b.wave == 3 then
+			b.over = "won"
+			b.stars = if b.hp == b.maxHP then 3 elseif b.hp >= b.maxHP * 0.5 then 2 else 1
+			b.reward = floor(B.reward(b.n) * (if p.stars[b.n] then 0.22 else 1))
+			p.gold += b.reward
+			p.stars[b.n] = max(b.stars, p.stars[b.n] or 0)
+			p.level = min(100, max(p.level, b.n + 1))
+			g.dirty = true
+		else
+			b.wave += 1
+			b.coins += 25 + floor(0.65 * b.n)
+			if p.dog == 5 then b.hp = min(b.maxHP, b.hp + 8) end
+			b.speech = "Всем по косточке! Мне две."
+			b.talk = 2
+			b.gas -= 5
+		end
+	end
+end
+function E.act(g, action, i, j)
+	local p, b = g.p, g.b
+	if action == "map" then
+		g.b = nil
+		return
+	end
+	if action == "start" and valid(i, 1, p.level) then
+		start(g, i)
+		return
+	end
+	if not b then
+		if
+			action == "card"
+			and valid(i, 1, #B.cards)
+			and not has(p.cards, i)
+			and B.requirement(i) <= p.level
+			and store(g, B.price(i))
+		then
+			table.insert(p.cards, i)
+			note(g, "Карта куплена. Выбери слот")
+		elseif
+			action == "slot"
+			and valid(i, 1, #B.cards)
+			and has(p.cards, i)
+			and valid(j, 1, 4)
+			and not has(p.deck, i)
+		then
+			p.deck[j] = i
+			g.dirty = true
+			note(g, "Колода сохранена")
+		elseif
+			action == "mod"
+			and valid(i, 1, #B.talents)
+			and not has(p.mods, i)
+			and p.level >= B.talents[i][2]
+			and store(g, B.talents[i][3])
+		then
+			table.insert(p.mods, i)
+		elseif action == "dog" and valid(i, 1, #B.pugs) then
+			if not has(p.dogs, i) then
+				if not store(g, B.pugs[i][2]) then return end
+				table.insert(p.dogs, i)
+			end
+			p.dog = i
+			g.dirty = true
+			note(g, B.pugs[i][1] .. " на страже!")
+		elseif action == "hat" and valid(i, 1, #B.hats) then
+			p.hat = i
+			g.dirty = true
+		elseif action == "scarf" and valid(i, 1, #B.scarves) then
+			p.scarf = i
+			g.dirty = true
+		elseif action == "skin" and valid(i, 1, p.rank + 1) then
+			p.skin = i
+			g.dirty = true
+		elseif
+			action == "rank"
+			and p.rank < 10
+			and p.level >= p.rank * 5 + 1
+			and store(g, B.towerCost(p.rank))
+		then
+			p.rank += 1
+			p.skin = p.rank + 1
+			note(g, "Крепость улучшена")
+		end
+		return
+	end
+	if b.over ~= "" then return end
+	if action == "pause" then
+		b.paused = not b.paused
+		return
+	end
+	if b.paused then return end
+	if action == "launch" and not b.running then
+		launch(b)
+	elseif action == "speed" then
+		b.speed = 3 - b.speed
+	elseif action == "guard" and b.running and b.shieldCD <= 0 then
+		b.shieldCD = if p.dog == 6 then 8.8 else 10
+		b.guard = if p.dog == 3 then 3.8 else 2.8
+		b.fire = 0
+		b.freeze = 0
+	elseif action == "gas" and b.running and b.gas <= 0 then
+		b.gas = 21 - 0.45 * p.rank
+		b.speech = "Это был сквозняк. Я свидетель!"
+		b.talk = 3
+		fx(b, "gas", 1680, 482, 0, 0, "B4FC39")
+		for _, e in ipairs(b.units) do
+			e.fear = if e.i == 7 then 0.48 elseif p.dog == 1 then 2.45 else 1.95
+			hurt(b, e, 35 + 5 * p.rank + 4 * b.wave)
+		end
+	elseif
+		action == "build"
+		and valid(i, 1, 4)
+		and type(j) == "table"
+		and valid(j[1], 38, 1882)
+		and valid(j[2], 138, 925)
+	then
+		local x, y = j[1], j[2]
+		local blocked = B.blocked(b.towers, x, y)
+		if blocked then
+			note(g, blocked)
+			return
+		end
+		local card = p.deck[i]
+		local cost = B.cards[card][3]
+		if cost > b.coins then
+			note(g, "Не хватает монет")
+			return
+		end
+		b.coins -= cost
+		table.insert(
+			b.towers,
+			{ x = x, y = y, card = card, rank = 1, paid = cost, shots = 0, frozen = 0, rapid = 0, cd = 0 }
+		)
+	elseif valid(i, 1, #b.towers) then
+		local t = b.towers[i]
+		if action == "upgrade" and t.rank < 3 then
+			local cost = math.floor(B.cards[t.card][3] * t.rank * 0.81)
+			if cost > b.coins then
+				note(g, "Не хватает монет")
+				return
+			end
+			b.coins -= cost
+			t.paid += cost
+			t.rank += 1
+		elseif action == "sell" then
+			b.coins += floor(t.paid * 0.65)
+			table.remove(b.towers, i)
+		end
+	end
+end
+function E.view(g)
+	local b = g.b
+	local v = { profile = g.p, seq = g.seq, msg = g.msg }
+	if b then
+		local state = {
+			n = b.n,
+			hp = b.hp,
+			maxHP = b.maxHP,
+			coins = b.coins,
+			wave = b.wave,
+			running = b.running,
+			paused = b.paused,
+			speed = b.speed,
+			over = b.over,
+			stars = b.stars,
+			reward = b.reward,
+			shield = b.guard,
+			cd = b.shieldCD,
+			gas = b.gas,
+			remaining = #b.queue + #b.units,
+			units = {},
+			towers = b.towers,
+			fx = b.fx,
+			chat = b.talk > 0 and b.speech or "",
+		}
+		for _, e in ipairs(b.units) do
+			table.insert(
+				state.units,
+				{
+					e.id,
+					e.i,
+					floor(e.x),
+					floor(e.y),
+					math.ceil(e.hp),
+					e.life,
+					e.armor,
+					e.stun > 0,
+					e.burn > 0,
+					e.cast,
+					e.phase,
+					e.fear > 0,
+					e.slow > 0,
+					e.elite == true,
+				}
+			)
+		end
+		b.fx = {}
+		v.b = state
+	end
+	return v
+end
+return E

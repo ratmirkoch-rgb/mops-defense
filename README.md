@@ -1,4 +1,12 @@
-# Мопс на страже · 2.1.0
+# Мопс на страже
+
+## Roblox Studio · 3.0.0
+
+**[Скачать место .rbxl](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v3.0.0/roblox/dist/MopsDefense.rbxl)** · [Проект и исходники](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v3.0.0/roblox/dist/MopsDefense-Roblox-3.0.0.zip) · [Запуск и публикация](roblox/README.md)
+
+Открой файл в Roblox Studio и нажми **Play (F5)**. В версии на Luau 100 уровней, 20 боссов, 30 карт, 8 мопсов и 10 улучшений крепости. Прогресс у версий Roblox и Windows раздельный.
+
+## Windows · 2.1.0
 
 **[Скачать для Windows 10/11 x64](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v2.1.0/downloads/MopsDefense-Windows-x64.zip)** · [EXE](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v2.1.0/downloads/MopsDefense.exe) · [Релиз](https://github.com/ratmirkoch-rgb/mops-defense/releases/tag/v2.1.0)
 
