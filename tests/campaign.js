@@ -82,6 +82,7 @@
       launch();
       let k = 0;
       while (running && !over && k++ < 5000) {
+        if (units.some((e) => e.cast > 0) && shieldCD <= 0) protect();
         if (k % 40 === 1) build();
         if (
           !cd &&

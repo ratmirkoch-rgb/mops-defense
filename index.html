@@ -50,7 +50,7 @@
           height: 405,
         }),
       world = layer(),
-      map = layer();
+      map = Object.assign(layer(), { width: 1200, height: 675 });
     let c = map.getContext("2d"),
       seed = 457;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
@@ -97,8 +97,8 @@
       last = null;
 
       function part(x, y, a, d, h, f, u, v) {
-        for (let i = 0; i <= 500; i++) {
-          let t = i / 500,
+        for (let i = 0; i <= 900; i++) {
+          let t = i / 900,
             r = 1 - t,
             X = r ** 3 * x + 3 * r * r * t * a + 3 * r * t * t * h + t ** 3 * u,
             Y = r ** 3 * y + 3 * r * r * t * d + 3 * r * t * t * f + t ** 3 * v;
@@ -124,13 +124,18 @@
       part(106, 108, 151, 126, 101, v, u, v);
       part(u, v, u + 75, v, w - 64, z, w, z);
       part(w, z, w + 78, z, 325, 181, 397, 181);
-      part(397, 181, 410, 181, 425, 180, 455, 180);
-      let road = new Float32Array(540 * 304).fill(100);
+      let valley = 366 + ((stage * 17) % 46),
+        ridge = 125 + ((stage * 19) % 46);
+      part(397, 181, 485, 181, 375, valley, 511, valley);
+      part(511, valley, 658, valley, 519, ridge, 631, ridge);
+      part(631, ridge, 746, ridge, 641, 291, 746, 291);
+      part(746, 291, 766, 291, 792, 291, 817, 291);
+      let road = new Float32Array(900 * 506).fill(100);
       for (let i = 0; i < path.length; i += 3) {
         let [x, y] = path[i];
         for (let j = max(0, round(y) - 29); j <= y + 29; j++)
           for (let h = max(0, round(x) - 29); h <= x + 29; h++)
-            road[j * 540 + h] = min(road[j * 540 + h], hypot(h - x, j - y));
+            road[j * 900 + h] = min(road[j * 900 + h], hypot(h - x, j - y));
       }
       function grass(x, y) {
         let k = pick(["#75ab35", "#659734", "#aaca42", "#bddb4a"]);
@@ -139,20 +144,20 @@
         b(x + 1, y - 2, 1, 2, k);
         b(x + 3, y - 1, 1, 1, k);
       }
-      b(0, 0, 540, 304, "#91bf3f");
-      for (let i = 0; i < 1700; i++)
+      b(0, 0, 900, 506, "#91bf3f");
+      for (let i = 0; i < 4300; i++)
         el(
-          R(540),
-          R(304),
+          R(900),
+          R(506),
           3 + R(19),
           2 + R(7),
           pick(["#96c340", "#9bc843", "#a1ca46", "#85b73e", "#88b939"]),
         );
-      for (let i = 0; i < 3900; i++) grass(R(540), R(304));
-      for (let y = 0; y < 304; y++)
-        for (let x = 0; x < 540; x++) {
+      for (let i = 0; i < 10900; i++) grass(R(900), R(506));
+      for (let y = 0; y < 506; y++)
+        for (let x = 0; x < 900; x++) {
           let d =
-            road[y * 540 + x] +
+            road[y * 900 + x] +
             sin(x * 0.31 + y * 0.14) * 0.72 +
             rnd() * 2 +
             sin(x * 0.07 - y * 0.22);
@@ -172,10 +177,10 @@
                         : "";
           if (k) b(x, y, 1, 1, k);
         }
-      for (let i = 0; i < 3000; i++) {
-        let x = R(540),
-          y = R(235),
-          d = road[y * 540 + x];
+      for (let i = 0; i < 6800; i++) {
+        let x = R(900),
+          y = R(461),
+          d = road[y * 900 + x];
         if (d < 16) {
           let w = 1 + R(4);
           b(x, y, w, 1, pick(["#eab368", "#ffdc90", "#efbe70"]));
@@ -191,10 +196,10 @@
         b(x, y - 1, 1, 2, k);
         b(x, y, 1, 1, "#ffb22b");
       }
-      for (let i = 0; i < 140; i++) {
-        let x = R(540),
-          y = R(300);
-        if (road[y * 540 + x] > 26) {
+      for (let i = 0; i < 380; i++) {
+        let x = R(900),
+          y = R(500);
+        if (road[y * 900 + x] > 26) {
           let k = pick(["#fff9cf", "#ffec54", "#ff9365"]);
           for (let j = 0; j < 4; j++) flower(x + R(10), y + R(6), k);
         }
@@ -206,10 +211,10 @@
         b(x - s + 2, y - 5, s, 2, "#c9ceac");
         b(x - s + 1, y - 3, 2, 2, "#abb7a1");
       }
-      for (let i = 0; i < 50; i++) {
-        let x = R(540),
-          y = R(300);
-        if (road[y * 540 + x] > 28) rock(x, y, 2 + R(3));
+      for (let i = 0; i < 170; i++) {
+        let x = R(900),
+          y = R(500);
+        if (road[y * 900 + x] > 28) rock(x, y, 2 + R(3));
       }
       function pond() {
         for (let [s, k] of [
@@ -255,6 +260,18 @@
         }
       }
       pond();
+      for (let [x, y] of [
+        [197, 145],
+        [770, -127],
+        [715, 195],
+        [515, -76],
+      ]) {
+        c.save();
+        c.translate(x, y);
+        pond();
+        c.restore();
+      }
+
       const greens = [
         ["#143d33", "#1d6136", "#338232", "#60a62d", "#93c937", "#c1dc43"],
         ["#103c32", "#135537", "#21753a", "#469e33", "#78b932", "#a4d844"],
@@ -306,17 +323,17 @@
       }
       let trees = [];
       for (let j = -1; j < 3; j++)
-        for (let x = -5; x < 565; x += 20 + R(13))
+        for (let x = -5; x < 930; x += 20 + R(13))
           trees.push([x, j * 20 + 10 + R(11) + sin(x * 0.034) * 9, 14 + R(7)]);
       for (let i = 0; i < 3; i++)
-        for (let y = 24; y < 355; y += 18 + R(13)) {
-          trees.push([540 - i * 16 + R(12), y, 14 + R(6)]);
+        for (let y = 24; y < 560; y += 18 + R(13)) {
+          trees.push([900 - i * 16 + R(12), y, 14 + R(6)]);
           if (y < 83 || y > 148)
             trees.push([i * 15 + R(13) - 14, y, 14 + R(6)]);
         }
       for (let j = 0; j < 4; j++)
-        for (let x = 0; x < 555; x += 20 + R(12))
-          trees.push([x, 288 + j * 21 + R(13) + sin(x * 0.04) * 10, 15 + R(7)]);
+        for (let x = 0; x < 920; x += 20 + R(12))
+          trees.push([x, 475 + j * 21 + R(13) + sin(x * 0.04) * 10, 15 + R(7)]);
       trees.push(
         [67, 69, 16],
         [91, 66, 14],
@@ -330,7 +347,33 @@
         [344, 247, 18],
         [483, 236, 16],
       );
-      trees.sort((a, b) => a[1] - b[1]).forEach((t) => tree(...t));
+      for (let [x, y, n] of [
+        [100, 400, 22],
+        [310, 353, 19],
+        [222, 435, 11],
+        [397, 449, 13],
+        [502, 120, 21],
+        [848, 142, 21],
+        [732, 426, 24],
+        [666, 365, 10],
+        [610, 80, 9],
+        [474, 255, 7],
+        [713, 180, 8],
+        [522, 317, 6],
+        [188, 305, 5],
+      ])
+        for (let j = 0; j < n; j++) {
+          let a = x + R(90) - 45,
+            h = y + R(62) - 31;
+          if (road[h * 900 + a] > 48 && road[(h - 26) * 900 + a] > 46)
+            trees.push([a, h, 14 + R(9)]);
+        }
+      trees
+        .sort((a, b) => a[1] - b[1])
+        .forEach((t) => {
+          if (road[t[0] + 900 * t[1]] < 38) return;
+          tree(...t);
+        });
       for (let [x, y] of [
         [76, 73],
         [55, 172],
@@ -377,10 +420,18 @@
         [349, 221],
         [434, 229],
         [247, 62],
+        [130, 330],
+        [276, 387],
+        [474, 338],
+        [550, 193],
+        [808, 352],
+        [675, 379],
+        [381, 273],
+        [697, 104],
       ]) {
         for (let i = 0; i < 4; i++) {
           let a = x + i * 11;
-          if (road[a + y * 540] < 26 || road[a + 11 + y * 540] < 26) continue;
+          if (road[a + y * 900] < 26 || road[a + 11 + y * 900] < 26) continue;
           el(a + 2, y, 6, 2, shade);
           for (let j of [4, 9]) {
             b(a, y - j, 12, 4, "#653732");
@@ -394,21 +445,21 @@
           grass(a, y + 1);
         }
       }
-      for (let i = 0; i < 195; i++) {
-        let x = R(520),
-          y = 45 + R(200);
-        if (road[y * 540 + x] < 11) {
+      for (let i = 0; i < 395; i++) {
+        let x = R(884),
+          y = 45 + R(430);
+        if (road[y * 900 + x] < 11) {
           let k = 2 + R(3);
           el(x, y, k, 1, "#ca904c");
           b(x - k + 1, y - 1, k * 2, 2, "#f9d48b");
           b(x - k + 1, y - 1, k, 1, "#ffecac");
         }
       }
-      let pixels = c.getImageData(0, 0, 540, 304),
+      let pixels = c.getImageData(0, 0, 900, 506),
         p = pixels.data;
       for (let i = 0; i < p.length; i += 4) {
-        let x = (i / 4) % 540,
-          y = floor(i / 2160),
+        let x = (i / 4) % 900,
+          y = floor(i / 3600),
           r = p[i],
           g = p[i + 1],
           b = p[i + 2],
@@ -429,8 +480,8 @@
         }
         let shade =
           1 -
-          0.19 * ((x - 270) / 270) ** 4 -
-          0.16 * ((y - 151) / 151) ** 4 +
+          0.19 * ((x - 450) / 450) ** 4 -
+          0.16 * ((y - 253) / 253) ** 4 +
           0.036 * sin((x + y * 0.6) / 24);
         p[i] = r * shade;
         p[i + 1] = g * shade;
@@ -439,7 +490,7 @@
       c.putImageData(pixels, 0, 0);
       c = map.getContext("2d");
       c.imageSmoothingEnabled = false;
-      c.drawImage(ground, 0, 0, 720, 405);
+      c.drawImage(ground, 0, 0, 1200, 675);
       path = path.map(([x, y]) => [(x * 4) / 3, (y * 4) / 3]);
       details();
       c = world.getContext("2d");
@@ -879,7 +930,7 @@
         if (ac.state == "suspended") ac.resume();
       } catch {}
     }
-    const ground = Object.assign(layer(), { width: 540, height: 304 }),
+    const ground = Object.assign(layer(), { width: 900, height: 506 }),
       atlas = layer(),
       spots = [];
     let last,
@@ -1917,17 +1968,17 @@
         for (let j = 0; j < 9; j++)
           b(t.x - 13 + (dx * j) / 8, t.y + 2 + j, 24, 1, "#1e193449");
       for (let j = 0; j < 19; j++)
-        b(577 + (j * dx) / 6, 242 + j, 68, 1, "#251d4740");
+        b(1057 + (j * dx) / 6, 392 + j, 68, 1, "#251d4740");
     }
     function details() {
-      for (let j = 0; j < 35; j++) {
-        let x = R(704) + 6,
-          y = R(2) ? 40 + R(35) : 332 + R(30);
+      for (let j = 0; j < 67; j++) {
+        let x = R(1160) + 6,
+          y = R(2) ? 40 + R(35) : 592 + R(30);
         if (stage < 5 || stage > 8)
           oak(x, y, 0.68 + rnd() * 0.52, stage > 8 ? 2 : 0);
         else pine(x, y, 1 + rnd() * 0.63, 1);
       }
-      mill(214, 101, 1.05, false);
+      landmarks(false);
       for (let i = 0; i < 4; i++) {
         let x = 313 + i * 9,
           y = 306 + round(sin(i) * 3);
@@ -1940,7 +1991,7 @@
       }
     }
     function weather() {
-      mill(214, 101, 1.05, true);
+      landmarks(true);
       for (let i = 0; i < 18; i++)
         b(
           33 + ((i * 11) % 57),
@@ -1949,10 +2000,10 @@
           1,
           "#c2ffffad",
         );
-      for (let j = 0; j < 55; j++) {
+      for (let j = 0; j < 123; j++) {
         let t = clock * (12 + (j % 8)),
-          x = (j * 101 + sin(clock + j) * 9 + t * 0.35) % 720,
-          y = (j * 139 + (stage >= 11 ? -t : t) + 4050) % 405;
+          x = (j * 101 + sin(clock + j) * 9 + t * 0.35) % 1200,
+          y = (j * 139 + (stage >= 11 ? -t : t) + 67500) % 675;
         b(
           x,
           y,
@@ -1974,7 +2025,7 @@
     }
     // A small fragment shader for moving light and atmospheric shading.
     function lighting() {
-      let surface = layer(),
+      let surface = Object.assign(layer(), { width: 1200, height: 675 }),
         gl = surface.getContext("webgl", { antialias: false, alpha: false });
       if (!gl) return null;
       let program = gl.createProgram();
@@ -2169,8 +2220,26 @@
         req = fort ? a[1] : opens[i],
         have = fort ? own(i) : profile.owned.includes(i),
         eq = !fort && profile.deck.includes(i);
-      label(a[0], 43, 338, 14, gold, "left");
-      label(fort ? a[2] : a[6], 43, 356, 11, cream, "left");
+      label(
+        a[0] +
+          "   •   " +
+          (fort
+            ? talents[i][0]
+            : perks[i][0] + "   /   каждый " + perks[i][1] + "-й выстрел"),
+        43,
+        335,
+        12,
+        gold,
+        "left",
+      );
+      label(
+        fort ? a[2] : perks[i][2] + "   •   " + stockDescriptions[i],
+        43,
+        355,
+        10,
+        cream,
+        "left",
+      );
       label(
         fort
           ? "Постоянная защита ворот  •  " + price + " золота"
@@ -2226,6 +2295,658 @@
       );
     }
 
+    const W = 1200,
+      H = 675,
+      GX = 1090,
+      GY = 388;
+    const camera = { x: 0, y: 0, z: 0.6 },
+      keys = new Set(),
+      zoomSteps = [0.6, 0.8, 1, 1.25, 1.6, 2];
+    let drag = null;
+    function clamp(x, a, b) {
+      return min(b, max(a, x));
+    }
+    function pan(x, y) {
+      camera.x = clamp(x, 0, max(0, W - 720 / camera.z));
+      camera.y = clamp(y, 0, max(0, H - 405 / camera.z));
+    }
+    function toWorld(x, y) {
+      return [x / camera.z + camera.x, y / camera.z + camera.y];
+    }
+    function toScreen(x, y) {
+      return [(x - camera.x) * camera.z, (y - camera.y) * camera.z];
+    }
+    function worldLabel(s, x, y, size = 9, col = cream) {
+      let [a, b] = toScreen(x, y);
+      if (b > 46 && b < 343 && a >= 6 && a <= 714)
+        label(s, a, b, max(8, size * min(1.2, camera.z)), col);
+    }
+    function zoom(delta, a = 360, b = 202) {
+      let [x, y] = toWorld(a, b);
+      camera.z =
+        zoomSteps[
+          clamp(zoomSteps.indexOf(camera.z) + delta, 0, zoomSteps.length - 1)
+        ];
+      pan(x - a / camera.z, y - b / camera.z);
+    }
+    function center(x, y, z = 1) {
+      camera.z = z;
+      pan(x - 360 / z, y - 205 / z);
+    }
+    function cameraStep(dt) {
+      let dx =
+        Number(keys.has("KeyD") || keys.has("ArrowRight")) -
+        Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+      let dy =
+        Number(keys.has("KeyS") || keys.has("ArrowDown")) -
+        Number(keys.has("KeyW") || keys.has("ArrowUp"));
+      if (dx || dy) {
+        if (camera.z === 0.6) center(600, 338);
+        pan(
+          camera.x + (dx * dt * 370) / camera.z,
+          camera.y + (dy * dt * 370) / camera.z,
+        );
+      }
+    }
+    const canMove = () => scene === "battle" && !mode && !paused && !over;
+    function corner() {
+      return toScreen(GX, GY - 100)[0] > 565 && toScreen(GX, GY - 100)[1] < 200
+        ? -562
+        : 0;
+    }
+    function jumpMini() {
+      let [a, b] = mouse;
+      center(
+        (a - 580 - drag.offset) * 10,
+        (b - 57) * 10,
+        camera.z === 0.6 ? 1 : camera.z,
+      );
+    }
+    function minimap() {
+      let offset = corner(),
+        base = 574 + offset;
+      if (camera.z === 0.6) {
+        doBtn(573, 51, 133, 25, "Приблизить  +", () => center(600, 337), 5, 10);
+        return;
+      }
+      c.save();
+      c.translate(offset, 0);
+      panel(574, 51, 132, 80);
+      c.save();
+      c.imageSmoothingEnabled = true;
+      c.drawImage(map, 580, 57, 120, 68);
+      c.restore();
+      for (let t of spots) b(579 + t.x / 10, 56 + t.y / 10, 3, 3, "#16308c");
+      for (let e of units) {
+        let d = e.i === 6 ? 3 : 1;
+        b(
+          580 + e.x / 10 - d,
+          57 + e.y / 10 - d,
+          d * 2 + 1,
+          d * 2 + 1,
+          e.i === 6 ? "#ff00b3" : "#d92c24",
+        );
+      }
+      b(686, 91, 6, 6, ink);
+      b(687, 92, 4, 4, gold);
+      let x = 580 + round(camera.x / 10),
+        y = 57 + round(camera.y / 10);
+      c.lineWidth = 1;
+      c.strokeStyle = "#ffffff";
+      c.strokeRect(
+        x + 0.5,
+        y + 0.5,
+        round(72 / camera.z) - 1,
+        round(40.5 / camera.z) - 1,
+      );
+      c.restore();
+      btn(base, 51, 132, 80, jumpMini);
+      doBtn(base, 135, 31, 25, "−", () => zoom(-1), 5, 14);
+      doBtn(
+        base + 35,
+        135,
+        62,
+        25,
+        camera.z === 0.6 ? "Обзор" : round(camera.z * 100) + "%",
+        () => center(600, 337, 0.6),
+        0,
+        10,
+      );
+      doBtn(base + 101, 135, 31, 25, "+", () => zoom(1), 5, 14);
+    }
+    function fieldClick() {
+      let [x, y] = toWorld(...mouse).map(round);
+      if (selected >= 0) place(x, y);
+      else if (abs(x - GX) < 59 && y > GY - 122 && y < GY + 19)
+        focus = focus === -2 ? -1 : -2;
+      else {
+        let j = spots.findIndex(
+          (t) => abs(x - t.x) <= 17 && y >= t.y - 43 && y <= t.y + 6,
+        );
+        focus = focus === j ? -1 : j;
+      }
+    }
+    function bindCamera() {
+      cv.onwheel = (e) => {
+        if (!canMove()) return;
+        e.preventDefault();
+        track(e);
+        zoom(e.deltaY < 0 ? 1 : -1, ...mouse);
+      };
+      cv.onpointerdown = (e) => {
+        track(e);
+        audio();
+        if (e.button === 2) {
+          selected = focus = swap = -1;
+          ttl = 0;
+          return;
+        }
+        if (drag) return;
+        let q = buttons.find((q) => inside(q.x, q.y, q.w, q.h));
+        if (q && q.fn !== jumpMini) {
+          ttl = 0;
+          q.fn();
+          tone(490, 0.06, 0.022, 310);
+          if (e.pointerType === "touch") mouse = [-99, -99];
+          render();
+          return;
+        }
+        if (!canMove()) return;
+        drag = {
+          id: e.pointerId,
+          start: [...mouse],
+          x: camera.x,
+          y: camera.y,
+          offset: corner(),
+          mini: q?.fn === jumpMini,
+          moved: false,
+        };
+        cv.setPointerCapture(e.pointerId);
+        if (drag.mini) jumpMini();
+      };
+      cv.onpointermove = (e) => {
+        track(e);
+        if (!drag || drag.id !== e.pointerId || !canMove()) return;
+        if (drag.mini) {
+          jumpMini();
+          return;
+        }
+        let dx = mouse[0] - drag.start[0],
+          dy = mouse[1] - drag.start[1];
+        if (!drag.moved && hypot(dx, dy) < 4) return;
+        if (!drag.moved && camera.z === 0.6) {
+          center(...toWorld(...drag.start));
+          drag.x = camera.x;
+          drag.y = camera.y;
+        }
+        drag.moved = true;
+        pan(drag.x - dx / camera.z, drag.y - dy / camera.z);
+      };
+      cv.onpointerup = (e) => {
+        if (!drag || drag.id !== e.pointerId) return;
+        track(e);
+        if (!drag.mini && !drag.moved && canMove()) fieldClick();
+        drag = null;
+        if (e.pointerType === "touch") mouse = [-99, -99];
+        render();
+      };
+      cv.onpointercancel = () => (drag = null);
+      window.onkeyup = (e) => keys.delete(e.code);
+      window.onblur = () => {
+        keys.clear();
+        drag = null;
+      };
+    }
+    function landmarks(dynamic) {
+      for (let [x, y, s] of [
+        [214, 101, 1.05],
+        [393, 431, 1.65],
+        [1009, 167, 1.35],
+      ])
+        mill(x, y, s, dynamic);
+      if (dynamic) {
+        for (let [x, y] of [
+          [290, 476],
+          [730, 194],
+          [1050, 121],
+          [986, 554],
+        ])
+          for (let j = 0; j < 9; j++)
+            b(
+              x + j * 6,
+              y + sin(j * 6.6) * 11,
+              round(5 + sin(clock * 2 + j) * 3),
+              1,
+              "#cbfcff",
+            );
+        return;
+      }
+      for (let [x, y, z] of [
+        [316, 427, 1],
+        [355, 463, 0.84],
+        [441, 453, 0.85],
+        [979, 178, 0.86],
+        [1064, 198, 1],
+        [486, 565, 1.2],
+        [143, 432, 1.1],
+        [628, 174, 0.76],
+      ]) {
+        icon(x, y, z, () => {
+          el(4, 0, 24, 7, shade);
+          rect(-16, -20, 33, 21, "#f6c183");
+          b(8, -18, 3, 10, "#764346");
+          b(-13, -17, 3, 14, "#ae6241");
+          rect(-5, -13, 10, 14, "#74363b");
+          b(1, -7, 2, 2, gold);
+          b(8, -35, 6, 15, "#76413c");
+          for (let i = 0; i < 14; i++) {
+            let d = 20 - i;
+            b(-d, -18 - i, d * 2 + 1, 1, ink);
+            b(
+              -d + 1,
+              -19 - i,
+              d * 2 - 1,
+              1,
+              i % 4 === 0
+                ? "#9b3443"
+                : stage < 5
+                  ? "#fc6442"
+                  : stage <= 8
+                    ? "#b9edff"
+                    : "#cd5090",
+            );
+          }
+          b(-7, -33, 15, 2, "#ffcc86");
+        });
+      }
+    }
+
+    // Automatic skills charge through successful shots.
+    const perks = [
+      ["Веер", 5, "Три болта сразу"],
+      ["Гром", 3, "Двойной взрыв и оглушение"],
+      ["Айсберг", 4, "Заморозка на 2 секунды"],
+      ["Перегрузка", 4, "Разряд по всей цепи"],
+      ["Споры", 3, "Заражает и ослабляет отряд"],
+      ["Казнь", 3, "Тройной выстрел сквозь броню"],
+      ["Смерч", 3, "Отбрасывает на 68 шагов"],
+      ["Извержение", 4, "Шлейф горящей земли"],
+      ["Радуга", 6, "Луч распадается на пять"],
+      ["Звездопад", 3, "Три дополнительных удара"],
+    ];
+    const talents = [
+      ["Стена щитов", "Каждый третий удар оглушает цель"],
+      ["Феникс", "Поджигают до трёх врагов"],
+      ["Зыбь", "Волна смывает врагов с моста"],
+      ["Дуплет", "Второй взрыв позади цели"],
+      ["Наскок", "Пробег сквозь отряд с оглушением"],
+      ["Топот", "Отбрасывает и оглушает врагов"],
+      ["Бронебой", "Снимает щиты и пробивает броню"],
+      ["Адское пламя", "Оставляет на дороге полосу огня"],
+    ];
+    const stockDescriptions = defs.map((d) => d[6]);
+    perks.forEach(
+      ([name, hits, what], i) =>
+        (defs[i][6] = name + " ×" + hits + " · " + what),
+    );
+    talents.forEach(([name, what], i) => (addons[i][2] = what));
+    function burst(x, y, k, col, range = 34) {
+      fx(k, x, y, range, 0, col, 0.56);
+    }
+    function stopEnemy(q, time) {
+      q.stun = max(q.stun || 0, time * (q.i === 6 ? 0.25 : 1));
+    }
+    function puddle(x, y, n, fire = false) {
+      pulses.push({ x, y, t: fire ? 3 : 4, n, fire });
+    }
+    function unleash(t, e, targets, n, col) {
+      let i = t.type,
+        x = e.x,
+        y = e.y,
+        group = units.filter((q) => q.h > 0 && abs(q.s - e.s) < 72);
+      t.flare = 0.5;
+      fx("word", t.x, t.y - 47, perks[i][0], 0, col, 0.93);
+      tone(630 + i * 53, 0.23, 0.024, 1220, "sine");
+      burst(x, y - 8, "nova", col, 32);
+      if (i === 0) {
+        for (let j = 0; j < 3; j++) {
+          let q = targets[j] || e;
+          fx("shot", t.x + (j - 1) * 17, t.y - 34, q.x, q.y - 11, col, 0.22);
+          hurt(q, n * 0.58);
+        }
+      } else if (i === 1) {
+        burst(x, y, "blast", col, 58);
+        for (let q of group) {
+          hurt(q, n * 0.88);
+          stopEnemy(q, 0.85);
+        }
+      } else if (i === 2) {
+        for (let q of group) {
+          stopEnemy(q, 2);
+          q.slow = 3;
+          hurt(q, n);
+        }
+        burst(x, y, "frost", col, 54);
+      } else if (i === 3) {
+        let prev = t;
+        for (let q of targets) {
+          fx("bolt", prev.x, prev.y - 19, q.x, q.y - 13, col, 0.42);
+          hurt(q, n * 1.3);
+          prev = q;
+        }
+      } else if (i === 4) {
+        for (let q of group) {
+          q.weak = 4;
+          hurt(q, n * 2);
+          burst(q.x, q.y, "nova", col, 19);
+        }
+      } else if (i === 5) {
+        fx("bolt", t.x, t.y - 24, x, y - 10, "#fc604f", 0.35);
+        hurt(e, n * 2, true);
+        burst(x, y - 11, "scope", col, 24);
+      } else if (i === 6) {
+        for (let q of group) {
+          q.s = max(0, q.s - (q.i === 6 ? 10 : 49));
+          hurt(q, n * 0.8);
+        }
+        burst(x, y, "twister", col, 41);
+      } else if (i === 7) {
+        for (let j = -2; j <= 2; j++) {
+          let p = pos(e.s + j * 32);
+          puddle(p.x, p.y, n * 0.52, true);
+        }
+      } else if (i === 8) {
+        for (let j = 0; j < 5; j++) {
+          let q = targets[j] || e;
+          fx(
+            "beam",
+            t.x - 12 + j * 6,
+            t.y - 28,
+            q.x + j * 3 - 6,
+            q.y - 14,
+            ["#fb4b63", "#ffae3b", "#fffc96", "#5afce8", "#bd60fa"][j],
+            0.4,
+          );
+          hurt(q, n * 0.55);
+        }
+      } else {
+        for (let j = -1; j <= 1; j++) {
+          let p = pos(e.s + j * 43);
+          fx("shot", p.x - 65, p.y - 95, p.x, p.y, col, 0.2);
+          burst(p.x, p.y, "blast", col, 35);
+          for (let q of group)
+            if (hypot(q.x - p.x, q.y - p.y) < 38) hurt(q, n * 0.62);
+        }
+      }
+    }
+    function abilityArt() {
+      for (let a of effects) {
+        let { k, x, y, u, v, col } = a,
+          p = 1 - a.t / a.d;
+        if (k === "word") {
+          worldLabel(u, x, y - p * 19, 11, col);
+          continue;
+        }
+        if (k === "beam") {
+          line(x, y, u, v, col, 3);
+          continue;
+        }
+        if (k === "charge") {
+          modIcon(
+            4,
+            x + (u - x) * p,
+            y + (v - y) * p - 12 * sin(p * Math.PI),
+            1.7,
+          );
+          continue;
+        }
+        if (!["blast", "twister", "nova", "scope", "frost", "tide"].includes(k))
+          continue;
+        c.globalAlpha = min(1, (1 - p) * 2);
+        for (let j = 0; j < 12; j++) {
+          let angle = (j * Math.PI) / 6 + p * 0.7,
+            dx = cos(angle) * u,
+            dy = sin(angle) * u;
+          let d = x + dx * p,
+            h = y + dy * p * 0.64;
+          if (k === "nova") line(d, h, d + dx * 0.18, h + dy * 0.18, col, 2);
+          if (k === "blast")
+            el(
+              d,
+              h - p * 14,
+              round(8 * (1 - p)),
+              round(10 * (1 - p)),
+              j % 2 ? col : gold,
+            );
+          if (k === "frost") {
+            line(d, h + 5, d, h - 12, col, 4);
+            line(d + 1, h + 5, d + 1, h - 14, cream, 2);
+          }
+          if (k === "scope")
+            line(x + dx * 0.7, y + dy * 0.7, x + dx, y + dy, col, 2);
+          if (k === "tide")
+            el(x - p * u, y + 2 * j - 12, 8, 5, j % 2 ? "#4ae6fc" : cream);
+          if (k === "twister")
+            el(x + (dx * (j + 2)) / 16, y + dy * 0.14 - j * 4, 6, 2, col);
+        }
+        c.globalAlpha = 1;
+      }
+    }
+    const jokes = {
+      start: [
+        "Если что, я тут за главного. И за голодного.",
+        "Слева враги. Справа я. Где обед?",
+        "Мой замок, мои правила. Обувь снимайте!",
+      ],
+      build: [
+        "А будка с подогревом в смете есть?",
+        "Ставь тут! Я это место уже пометил.",
+        "Годится. Теперь можно и вздремнуть.",
+      ],
+      gas: [
+        "Это был сквозняк. Я свидетель.",
+        "Зря они встали по ветру!",
+        "Фасоль окупилась!",
+        "Открывайте окна! Даже в лесу!",
+      ],
+      boss: [
+        "Кто пустил его без поводка?!",
+        "Так, на него я лаю издалека.",
+        "Большой какой. А сидеть умеешь?",
+      ],
+      shield: [
+        "Домик! Я в домике!",
+        "Лапки целы. Проверил все четыре.",
+        "Ни царапины на моей миске!",
+      ],
+      hit: [
+        "Эй! Там у меня печенье лежало!",
+        "Кто стучит? Мы никого не ждём!",
+        "С потолка штукатурка в суп летит!",
+      ],
+      clear: [
+        "А теперь тихий час. Секунд пять.",
+        "Победа пахнет сосисками!",
+        "Всем по косточке. Мне две.",
+      ],
+      upgrade: [
+        "Ну всё, теперь я сторожевой люкс!",
+        "Ещё этаж? А лифт для лапок?",
+      ],
+    };
+    let quip = "",
+      chatTime = 0,
+      chatPriority = 0,
+      voiceCount = {};
+    function bark(key, priority = 1) {
+      if (chatTime > 0 && chatPriority > priority) return;
+      let pool = jokes[key],
+        i = voiceCount[key] ?? floor(Math.random() * pool.length);
+      voiceCount[key] = (i + 1) % pool.length;
+      quip = pool[i];
+      chatTime = 3.35;
+      chatPriority = priority;
+    }
+    function speech() {
+      if (chatTime <= 0 || focus !== -1 || selected !== -1) return;
+      let x = 14,
+        y = 304,
+        w = min(300, round(quip.length * 5.9 + 48));
+      rect(x, y, w, 32, "#fff1c6");
+      b(x + 3, y + 28, w - 6, 2, "#cd9752");
+      pug(x + 18, y + 15, 0.66);
+      label(quip, x + 35, y + 15, 9.5, "#36233b", "left", 0);
+    }
+    const bossSkills = [
+      ["Разбег", "Бросок вперёд и удар по воротам", 9, "#ffca45"],
+      ["Колючки", "Три шипа по башне", 12, "#baff60"],
+      ["Поджог", "Горящие ворота теряют здоровье", 14, "#ff7e27"],
+      ["Корни", "Оплетает ближайшие турели", 15, "#c19558"],
+      ["Ледяной клык", "Морозит главную башню", 16, "#71edff"],
+      ["Панцирь", "Восстанавливает ледяную броню", 17, "#48bafb"],
+      ["Метель", "Замораживает оборону на пути", 19, "#abffff"],
+      ["Лавина", "Бросает валуны и ускоряет отряд", 21, "#f4fbff"],
+      ["Кровопийца", "Лечится за счёт урона крепости", 22, "#ff6585"],
+      ["Кошмар", "Призывает двух призраков", 24, "#f6acff"],
+      ["Пеплопад", "Обжигает ворота и глушит турели", 26, "#ff551a"],
+      ["Затмение", "Похищает жизнь и зовёт свиту", 30, "#cf8bff"],
+    ];
+    let recentDamage = 0,
+      shield = 0,
+      shieldCD = 0,
+      gateBurn = 0,
+      gateFrost = 0,
+      alarm = 0,
+      loss = "",
+      wall = 0,
+      shieldHits = 0;
+    function protect() {
+      if (!running || shieldCD > 0)
+        return tell(running ? "Щит заряжается" : "Щит доступен в бою");
+      shield = 3.2;
+      shieldCD = 9;
+      gateBurn = 0;
+      gateFrost = 0;
+      fx("ring", GX, GY - 35, 90, 0, "#7effff", 0.35);
+      tone(410, 0.45, 0.07, 1110, "sine");
+    }
+    function damageGate(amount, reason) {
+      if (over) return false;
+      if (shield > 0) {
+        shieldHits++;
+        bark("shield", 4);
+        fx("word", GX, GY - 110, "БЛОК", 0, "#8affff", 0.85);
+        tone(810, 0.15, 0.03, 1300);
+        return false;
+      }
+      recentDamage = amount;
+      hp = max(0, hp - amount);
+      shake = 0.22;
+      alarm = 0.48;
+      fx("word", GX, GY - 95, "−" + amount, 0, "#ff6c55", 0.9);
+      tone(148, 0.25, 0.065, 51);
+      bark("hit", 3);
+      if (!hp) {
+        loss = reason;
+        over = "Поражение";
+        running = false;
+      }
+      return true;
+    }
+    function bossTurn(e, dt) {
+      if (e.cast > 0) {
+        e.cast -= dt;
+        if (e.cast <= 0) {
+          let [name, , amount, col] = bossSkills[stage - 1];
+          e.ability = e.rage ? 7.7 : 9.1;
+          burst(GX, GY - 54, "blast", col, 54);
+          if (!damageGate(amount, name)) return;
+          if (stage === 1) e.s += 58;
+          if (stage === 3 || stage === 11) gateBurn = 3;
+          if (stage === 4 || stage === 7 || stage === 11) {
+            for (let t of spots.filter(
+              (t) => stage === 7 || hypot(e.x - t.x, e.y - t.y) < 185,
+            )) {
+              t.frozen = stage === 4 ? 2.2 : 1.3;
+              t.cd = max(t.frozen, t.cd);
+              burst(t.x, t.y, "frost", col, 27);
+            }
+          }
+          if (stage === 5) gateFrost = 4;
+          if (stage === 6) e.guard = max(e.guard, e.life * 0.095);
+          if (stage === 8) for (let q of units) q.haste = 4;
+          if (stage === 9 || stage === 12)
+            e.h = min(e.life, e.h + e.life * 0.06);
+          if (stage === 10 || stage === 12)
+            for (let i = 0; i < 2; i++)
+              add(stage === 10 ? 10 : 9, max(0, e.s - 30 - 28 * i), true);
+        }
+      } else if (e.ability <= 0) {
+        e.cast = 2.8;
+        e.ability = 99;
+        tone(210, 0.33, 0.046, 450, "triangle");
+      }
+    }
+    function gateArt() {
+      let boss = units.find((e) => e.i === 6 && e.cast > 0);
+      if (boss) {
+        let p = clamp(1 - boss.cast / 2.8, 0, 1),
+          col = bossSkills[stage - 1][3];
+        for (let i = 0; i < ([2, 8, 11].includes(stage) ? 3 : 1); i++) {
+          let x = boss.x + (GX - boss.x) * p,
+            y =
+              boss.y +
+              (GY - boss.y) * p -
+              40 -
+              (66 + 38 * i) * sin(p * Math.PI);
+          for (let k = 0; k < 6; k++)
+            el(x - 4 * k, y - k * 2, 6 - k, 6 - k, k % 2 ? col : cream);
+          if (stage === 2 || stage === 5 || stage === 7) {
+            for (let k = 0; k < 12; k++) {
+              b(x + k, y - k * 0.5, 2, 12 - k, col);
+              b(x + k, y, 2, 1, cream);
+            }
+          } else if (stage === 4 || stage === 8) {
+            el(x, y, 11, 10, ink);
+            el(x, y - 1, 10, 8, col);
+            b(x - 6, y - 6, 7, 3, cream);
+            b(x + 2, y, 6, 5, "#565579");
+          } else if (stage === 3 || stage === 11) {
+            icon(x, y, 2, () => extraWeapon(7, 0, 0));
+          } else {
+            el(x, y, 10, 10, ink);
+            el(x, y, 8, 8, col);
+            el(x - 1, y - 1, 5, 5, cream);
+            if (stage > 8) el(x, y, 3, 5, ink);
+          }
+        }
+      }
+      if (gateBurn > 0)
+        for (let i = 0; i < 4; i++)
+          icon(GX + i * 14 - 21, GY - 11 + sin(i + clock * 10) * 4, 1.5, () =>
+            extraWeapon(7, 0, 0),
+          );
+      if (gateFrost > 0) box(GX - 44, GY - 65, 89, 72, "#82ecff98");
+      if (shield > 0 || boss) {
+        c.beginPath();
+        c.arc(GX, GY - 49, 84, 0, 7);
+        c.fillStyle = shield ? "#3fc6ff4a" : "#ff4a493d";
+        c.fill();
+        c.strokeStyle = shield ? "#8ffaff" : "#ff5d38";
+        c.lineWidth = 3;
+        c.stroke();
+        c.lineWidth = 1;
+      }
+      rect(GX - 47, GY + 51, 95, 11, ink);
+      b(
+        GX - 44,
+        GY + 54,
+        round((89 * hp) / startHP),
+        5,
+        shield ? "#80ffff" : hp > startHP * 0.3 ? "#98ec52" : "#ff5b44",
+      );
+    }
+
     species.push(
       ["Шаман", 78, 24, 7, 1],
       ["Щитоносец", 114, 25, 7, 2],
@@ -2250,12 +2971,26 @@
       wave = 1;
       cd = baseTimer = 0;
       fortTimers = Array(8).fill(0);
-      hp = startHP = 8 + 2 * keep;
+      hp = startHP = 80 + 20 * keep;
       money = income(n);
       queue = [];
       speed = 1;
       award = stars = 0;
       won = false;
+      shield =
+        shieldCD =
+        gateBurn =
+        gateFrost =
+        alarm =
+        wall =
+        shieldHits =
+        chatTime =
+          0;
+      loss = "";
+      center(600, 337, 0.6);
+      keys.clear();
+      drag = null;
+      bark("start");
       for (let j = 0; j < 4; j++) add(n > 4 && j === 1 ? 8 : 0, 111 - j * 26);
     }
     function choose(i) {
@@ -2264,17 +2999,18 @@
       ttl = 0;
     }
     function free(x, y) {
+      const a = x - 480,
+        d = y - 150;
       return (
         x >= 17 &&
-        x <= 703 &&
-        y >= 91 &&
-        y <= 337 &&
-        !(x > 537 && x < 684 && y > 103 && y < 285) &&
-        !(x > 534 && x < 687 && y > 295) &&
-        !(own(7) && y < 169 && x > 449 && x < 577) &&
-        !(own(5) && abs(x - 523) < 46 && abs(y - 201) < 58) &&
-        !(own(4) && x > 410 && x < 580 && abs(y - 275) < 42) &&
-        !(own(6) && x > 617 && abs(y - 277) < 46) &&
+        x <= 1183 &&
+        y >= 85 &&
+        y <= 594 &&
+        !(a > 537 && a < 684 && d > 85 && d < 289) &&
+        !(own(7) && d > 54 && d < 169 && a > 449 && a < 577) &&
+        !(own(5) && abs(a - 523) < 46 && abs(d - 201) < 58) &&
+        !(own(4) && a > 410 && a < 580 && abs(d - 275) < 42) &&
+        !(own(6) && a > 617 && a < 705 && abs(d - 277) < 46) &&
         !spots.some((t) => abs(t.x - x) < 35 && abs(t.y - y) < 47)
       );
     }
@@ -2283,9 +3019,18 @@
       let price = defs[selected][1];
       if (price > money) return tell("Не хватает боевых монет");
       money -= price;
-      spots.push({ x, y, type: selected, level: 1, cd: 0, spent: price });
+      spots.push({
+        x,
+        y,
+        type: selected,
+        level: 1,
+        cd: 0,
+        spent: price,
+        shots: 0,
+      });
       selected = focus = -1;
       ttl = 0;
+      if (spots.length % 2 === 1) bark("build");
       tone(175, 0.18, 0.05, 480);
       fx("ring", x, y, 25, 0, gold);
     }
@@ -2324,7 +3069,8 @@
         hit: 0,
         burn: 0,
         dot: 0,
-        ability: 3.5,
+        ability: i === 6 ? 4.2 : 3.5,
+        cast: 0,
         age: 0,
         guard: i === 8 ? life * 0.33 : 0,
         ...pos(s),
@@ -2332,7 +3078,7 @@
       if (i === 6) {
         tone(95, 0.7, 0.08, 40, "sawtooth");
         shake = 0.4;
-        tell(bosses[stage - 1] + " выходит на тропу!");
+        bark("boss", 3);
       }
     }
     function launch() {
@@ -2361,6 +3107,7 @@
     }
     function hurt(e, n, pierce = false) {
       if (e.h <= 0) return;
+      if (e.weak > 0) n *= 1.35;
       if (!pierce && e.guard > 0) {
         let blocked = min(n, e.guard);
         e.guard -= blocked;
@@ -2395,7 +3142,8 @@
           () => tone(119 - i * 6, 0.095, 0.074, 42, "sawtooth"),
           i * 66,
         );
-      fx("gas", 589, 172, 0, 0, "#defc43", 2.45);
+      bark("gas", 4);
+      fx("gas", 1069, 322, 0, 0, "#defc43", 2.45);
       for (let e of units) {
         hurt(e, 28 + keep * 12 + wave * 4);
         e.fear = e.i === 6 ? max(0.4, 1.4 - stage * 0.08) : 2.5;
@@ -2411,6 +3159,11 @@
       if (!e) return;
       t.cd = delay / (1 + 0.11 * (l - 1));
       n *= 1 + 0.78 * (l - 1);
+      t.shots++;
+      if (t.shots >= perks[i][1]) {
+        t.shots = 0;
+        unleash(t, e, targets, n, col);
+      }
       tone(
         i === 1 || i === 9 ? 100 : 360 + i * 70,
         0.09,
@@ -2459,48 +3212,102 @@
     }
     function fortAttack(dt) {
       let target = units.find(
-        (e) => e.h > 0 && hypot(e.x - 610, e.y - 226) < 117 + 10 * keep,
+        (e) => e.h > 0 && hypot(e.x - GX, e.y - GY + 12) < 117 + 10 * keep,
       );
-      if ((baseTimer -= dt) <= 0 && target) {
+      if (gateFrost <= 0 && (baseTimer -= dt) <= 0 && target) {
         baseTimer = 0.75 / (1 + 0.18 * (keep - 1));
-        fx("shot", 609, 178, target.x, target.y - 9, gold, 0.15);
+        fx("shot", 1089, 328, target.x, target.y - 9, gold, 0.15);
         hurt(target, 16 + (keep - 1) * 14);
       }
       for (let i of profile.mods) {
-        if (i === 2 || (fortTimers[i] -= dt) > 0) continue;
+        if ((fortTimers[i] -= dt) > 0) continue;
         let [, , , n, r, delay] = addons[i];
         let team = units.filter(
-            (e) => e.h > 0 && hypot(e.x - 610, e.y - 238) < r,
+            (e) => e.h > 0 && hypot(e.x - GX, e.y - GY) < r,
           ),
           t = team[0];
         if (!t) continue;
         fortTimers[i] = delay;
-        let [x, y] =
-          i >= 4 ? ally(i) : [i === 1 ? 610 : 566, i === 3 ? 196 : 214];
-        fx("shot", x, y, t.x, t.y - 9, i === 7 ? "#ff5127" : gold, 0.24);
-        if (i === 0 || i === 1) {
-          hurt(t, n);
-          if (i === 1) {
-            t.burn = 3;
-            t.dot = 26;
+        if (i > 1 && !effects.some((f) => f.k === "word" && f.x === GX - 85))
+          fx("word", GX - 85, GY - 96, talents[i][0], 0, gold, 0.95);
+        if (i === 2) {
+          fortTimers[i] = 6;
+          burst(GX - 34, GY, "tide", "#4effff", 82);
+          for (let q of team) {
+            q.s = max(0, q.s - (q.i === 6 ? 6 : 38));
+            q.slow = 1.7;
           }
           continue;
         }
-        if (i === 4) fx("charge", x, y, 0, 0, gold, 0.75);
-        fx("ring", t.x, t.y, 47, 0, i === 7 ? "#ff793a" : cream, 0.4);
+        let [x, y] =
+          i >= 4 ? ally(i) : [i === 1 ? 610 : 566, i === 3 ? 196 : 214];
+        x += 480;
+        y += 150;
+        fx("shot", x, y, t.x, t.y - 9, i === 7 ? "#ff5127" : gold, 0.24);
+        if (i === 0) {
+          hurt(t, n);
+          if (++wall >= 3) {
+            wall = 0;
+            stopEnemy(t, 1.25);
+            burst(t.x, t.y, "nova", "#73caff");
+            fx("word", x, y - 28, "Заслон", 0, "#8af5ff", 0.75);
+          }
+          continue;
+        }
+        if (i === 1) {
+          for (let q of team.slice(0, 3)) {
+            hurt(q, n);
+            q.burn = 3;
+            q.dot = max(26, q.dot);
+            fx("shot", x, y, q.x, q.y - 9, "#ff8c32", 0.23);
+          }
+          continue;
+        }
+        if (i === 4)
+          fx("charge", x, y, team.at(-1).x, team.at(-1).y, gold, 0.68);
+        if (i === 3) {
+          let p = pos(t.s - 43);
+          burst(p.x, p.y, "blast", gold, 46);
+          fx("shot", 1130, 346, p.x, p.y, gold, 0.3);
+          for (let q of team) if (abs(q.s - t.s + 43) < 39) hurt(q, n * 0.68);
+        }
+        if (i === 7)
+          for (let j = 0; j < 6; j++) {
+            let p = pos(t.s - 36 * j);
+            puddle(p.x, p.y, 22, true);
+            fx("beam", x, y, p.x, p.y, "#ff9624", 0.28);
+          }
+        burst(
+          t.x,
+          t.y,
+          i === 5 ? "twister" : "blast",
+          i === 7 ? "#ff793a" : gold,
+          47,
+        );
         for (let q of team) {
           if ([3, 6].includes(i) && hypot(t.x - q.x, t.y - q.y) > 43) continue;
+          if (i === 6) {
+            q.guard = 0;
+            q.weak = 2.3;
+          }
           hurt(q, n);
-          if (i === 5) q.s = max(0, q.s - (q.i === 6 ? 7 : 29));
+          if (i === 4) stopEnemy(q, 0.65);
+          if (i === 5) {
+            q.s = max(0, q.s - (q.i === 6 ? 7 : 29));
+            stopEnemy(q, 0.9);
+          }
           if (i === 7) {
             q.burn = 3;
-            q.dot = 41;
+            q.dot = max(q.dot, 41);
           }
         }
       }
     }
     function move(e, dt) {
       if (e.h <= 0) return;
+      e.stun = max(0, (e.stun || 0) - dt);
+      e.weak = max(0, (e.weak || 0) - dt);
+      e.haste = max(0, (e.haste || 0) - dt);
       e.slow -= dt;
       e.hit -= dt;
       e.age += dt;
@@ -2527,6 +3334,10 @@
         }
         tell("Ярость босса! Он ускоряется");
       }
+      if (e.i === 6) {
+        bossTurn(e, dt);
+        if (over) return;
+      }
       if (e.i === 7 && e.ability <= 0) {
         e.ability = 4;
         fx("ring", e.x, e.y, 65, 0, "#a8ff81");
@@ -2545,6 +3356,9 @@
       }
       let velocity =
         species[e.i][2] * (1 + stage * 0.031) * (e.i === 6 ? 1.26 : 1.12);
+      if (e.haste > 0) velocity *= 1.4;
+      if (e.stun > 0) velocity = 0;
+      if (e.s > 740 && e.s < path.length / 1.5 - 345) velocity *= 1.65;
       if ((e.i === 9 && e.h < e.life * 0.55) || e.rage) velocity *= 1.32;
       if (e.i === 10 && e.age % 3 < 0.6) velocity *= 1.8;
       if (e.slow > 0 && e.i !== 11) velocity *= e.i === 6 ? 0.84 : 0.54;
@@ -2553,16 +3367,18 @@
       e.s = max(0, e.s + (e.fear > 0 ? -43 : velocity) * dt);
       Object.assign(e, pos(e.s));
       if (e.s * 1.5 >= path.length - 2) {
-        hp = e.i === 6 ? 0 : max(0, hp - species[e.i][4]);
-        e.h = 0;
-        tone(145, 0.35, 0.08, 40);
-        fx("ring", 607, 240, 31, 0, "#ff684f");
-        shake = 0.21;
-        if (!hp) {
-          over = "Поражение";
-          running = false;
+        if (e.i === 6) {
+          e.s = path.length / 1.5 - 4;
+          if (!(e.siege > 0)) {
+            damageGate(18 + stage * 2, "Осада ворот");
+            e.siege = 2.6;
+          }
+        } else {
+          damageGate(species[e.i][4] * 10, species[e.i][0]);
+          e.h = 0;
         }
       }
+      if (e.siege > 0) e.siege -= dt;
     }
     function victory() {
       won = true;
@@ -2575,9 +3391,20 @@
     }
     function tick(dt) {
       clock += dt;
+      chatTime = max(0, chatTime - dt);
+      alarm = max(0, alarm - dt);
       shake = max(0, shake - dt);
       effects = effects.filter((a) => (a.t -= dt) > 0);
       if (!running) return;
+      shield = max(0, shield - dt);
+      shieldCD = max(0, shieldCD - dt);
+      gateFrost = max(0, gateFrost - dt);
+      if (gateBurn > 0) {
+        let next = max(0, gateBurn - dt);
+        if (Math.ceil(next) < Math.ceil(gateBurn)) damageGate(3, "Пожар");
+        gateBurn = next;
+        if (over) return;
+      }
       cd = max(0, cd - dt);
       if (queue.length && (spawn -= dt) <= 0) {
         add(queue.shift(), 0);
@@ -2589,6 +3416,7 @@
       }
       units.sort((a, b) => b.s - a.s);
       for (let t of spots) {
+        t.flare = max(0, (t.flare || 0) - dt);
         t.frozen = (t.frozen || 0) - dt;
         if ((t.cd -= dt) <= 0) attack(t);
       }
@@ -2610,6 +3438,7 @@
           victory();
           return;
         }
+        bark("clear", 2);
         let bonus = 24 + stage * 6;
         wave++;
         money += bonus;
@@ -2648,14 +3477,14 @@
             y = j;
           }
         }
-        if (k == "coin") label("+" + u, x, y - 18 * p, 7, gold);
+        if (k == "coin") worldLabel("+" + u, x, y - 18 * p, 7, gold);
         if (k == "gas") {
           for (let j = 0; j < 13; j++) {
             let X = x - 32 - p * 105 + j * 0.7 + sin(j * 3) * 11,
               Y = y - 28 * p + cos(j * 2) * 13;
             p < 0.82 && gas(X, Y, 1 + floor(1 + sin(j + p * 6)));
           }
-          label("ПУ-У-УК!", 525, 99 - 20 * p, 14, "#dcff61");
+          worldLabel("ПУ-У-УК!", 1005, 249 - 20 * p, 14, "#dcff61");
           for (let e of units) if (e.fear > 0) gas(e.x + 11, e.y - 5, 1);
         }
         c.globalAlpha = 1;
@@ -2676,7 +3505,7 @@
         out.textAlign = align;
         out.lineWidth = l * 5;
         out.strokeStyle = "#21172c";
-        out.strokeText(s, x * 3, y * 3 + 2);
+        if (l) out.strokeText(s, x * 3, y * 3 + 2);
         out.fillStyle = k;
         out.fillText(s, x * 3, y * 3 + 2);
       }
@@ -2693,6 +3522,9 @@
     cv.onpointerleave = () => (mouse = [-99, -99]);
     function field() {
       c.save();
+      c.imageSmoothingEnabled = false;
+      c.scale(camera.z, camera.z);
+      c.translate(-camera.x, -camera.y);
       if (shake > 0)
         c.translate(
           round(sin(clock * 65) * shake * 5),
@@ -2703,24 +3535,38 @@
       castShadows();
       flag(20, 154, 1, false);
       for (let p of pulses) {
-        el(p.x, p.y, 31, 19, "#93e6348a");
+        el(p.x, p.y, 31, 19, p.fire ? "#ff72158a" : "#93e6348a");
         for (let j = 0; j < 6; j++)
           el(
             p.x + cos(j * 2.5) * 22,
             p.y + sin(j * 6.8) * 14 - 6 * (clock % 1),
             2,
             2,
-            "#d7ff7c",
+            p.fire ? "#ffdb50" : "#d7ff7c",
           );
       }
-      if (focus === -2) radius(610, 226, 117 + 10 * keep, true);
+      if (focus === -2) radius(GX, GY - 12, 117 + 10 * keep, true);
       for (let [j, t] of spots.entries()) {
         if (focus === j)
           radius(t.x, t.y, defs[t.type][2] + 9 * (t.level - 1), true);
         tower(t);
+        let count = perks[t.type][1];
+        rect(t.x - 13, t.y + 4, 27, 6, ink);
+        for (let k = 0; k < count; k++)
+          b(
+            t.x - 11 + (k * 23) / count,
+            t.y + 5,
+            Math.floor(23 / count) - 1,
+            3,
+            t.flare > 0 ? cream : k < t.shots ? defs[t.type][5] : "#5e5167",
+          );
         if (t.frozen > 0) box(t.x - 16, t.y - 37, 32, 39, "#8eeaffaa", 4);
       }
+      c.save();
+      c.translate(480, 150);
       baseArt();
+      c.restore();
+      gateArt();
       for (let e of units) {
         let { x, y } = e,
           f = e.fear > 0;
@@ -2746,7 +3592,9 @@
             f ? "#e4ff51" : "#7aef49",
           );
         }
-        if (f) label("!", x, yy - 5, 10, gold);
+        if (e.stun > 0) star(x, y - 31);
+        if (e.weak > 0) el(x, y - 3, 8, 2, "#b0ff5f");
+        if (f) worldLabel("!", x, yy - 5, 10, gold);
         if (e.hit > 0) {
           for (let j = 0; j < 4; j++)
             b(
@@ -2759,10 +3607,15 @@
         }
       }
       drawEffects();
-      for (let a of effects)
-        if (a.k === "charge") modIcon(4, a.x - 148 * (1 - a.t / a.d), 234, 1.7);
-      if (selected >= 0 && mouse[1] > 48 && mouse[1] < 343) {
-        let [x, y] = mouse.map(round),
+      abilityArt();
+      if (
+        selected >= 0 &&
+        !drag?.moved &&
+        mouse[1] > 48 &&
+        mouse[1] < 343 &&
+        !buttons.some((q) => inside(q.x, q.y, q.w, q.h))
+      ) {
+        let [x, y] = toWorld(...mouse).map(round),
           ok = free(x, y);
         radius(x, y, defs[selected][2], ok);
         c.globalAlpha = 0.77;
@@ -2771,6 +3624,10 @@
         b(x - 15, y + 4, 30, 2, ok ? "#abff60" : "#ff2b35");
       }
       c.restore();
+      if (alarm > 0) {
+        b(0, 0, 720, 4, "#ff3b30");
+        b(0, 401, 720, 4, "#ff3b30");
+      }
     }
     function hud() {
       panel(11, 10, 234, 34);
@@ -2781,10 +3638,36 @@
         { "#": ink, w: "#ffb48e", r: "#ff4138", o: "#be2228" },
         1.4,
       );
-      label(hp, 55, 27, 14);
-      icon(87, 27, 1.5, () => coin(0, 0));
-      label(money, 117, 27, 14, gold);
-      label("Волна " + wave + "/3", 192, 27, 12);
+      b(46, 30, 77, 6, ink);
+      b(
+        47,
+        31,
+        round((75 * hp) / startHP),
+        4,
+        shield
+          ? "#46e0ff"
+          : alarm > 0
+            ? "#fff"
+            : hp > startHP * 0.35
+              ? "#79e758"
+              : "#ff674c",
+      );
+      label(hp + " / " + startHP, 84, 22, 11, alarm > 0 ? "#ff8976" : cream);
+      btn(
+        10,
+        10,
+        116,
+        34,
+        () => {
+          center(GX, GY);
+          focus = -2;
+          selected = -1;
+        },
+        "К башне мопса",
+      );
+      icon(139, 27, 1.35, () => coin(0, 0));
+      label(money, 166, 27, 12, gold);
+      label(wave + "/3", 216, 27, 12);
       panel(254, 10, 264, 34);
       let boss = units.find((e) => e.i === 6);
       if (boss) {
@@ -2817,20 +3700,55 @@
       );
       doBtn(587, 10, 44, 34, "?", () => (mode = "manual"), 0, 14);
       doBtn(638, 10, 70, 34, "Пауза", () => (paused = true), 0, 12);
-      if (focus < 0)
-        doBtn(
-          552,
-          299,
-          116,
-          29,
-          "Мопс  " + keep + "/5   ↑",
-          () => {
-            focus = focus === -2 ? -1 : -2;
-            selected = -1;
-          },
-          0,
+      if (focus === -1) {
+        if (selected === -1) minimap();
+        if (selected < 0) {
+          doBtn(
+            588,
+            307,
+            117,
+            31,
+            "Мопс  " + keep + "/5   ↑",
+            () => {
+              center(GX, GY);
+              focus = -2;
+              selected = -1;
+            },
+            0,
+            11,
+          );
+        }
+      }
+      if (alarm > 0) label("−" + recentDamage, 81, 56, 13, "#ff836a");
+      if (boss?.cast > 0) {
+        const [name, , amount] = bossSkills[stage - 1];
+        panel(176, 51, 366, 34, shield >= boss.cast ? 5 : 1);
+        label(
+          name +
+            "   −" +
+            amount +
+            "   •   " +
+            boss.cast.toFixed(1) +
+            " с   •   " +
+            (shield >= boss.cast
+              ? "Щит поднят"
+              : shieldCD > boss.cast
+                ? "Щит на зарядке"
+                : "Щит [E]"),
+          359,
+          64,
           11,
         );
+        b(186, 75, 346, 4, ink);
+        b(
+          187,
+          76,
+          344 * (1 - boss.cast / 2.8),
+          2,
+          shield ? "#6df6ff" : "#ff9552",
+        );
+      }
+      speech();
       panel(
         11,
         347,
@@ -2855,6 +3773,10 @@
         coin(x + 56, 380);
         label(cost, x + 77, 380, 10.5, cost > money ? "#ff9179" : gold);
       }
+      if (!running && focus === -1 && selected === -1 && chatTime <= 0) {
+        panel(13, 310, 276, 26);
+        label("Камера   WASD  •  мышь  •  колесо", 151, 323, 10);
+      }
       if (!running)
         doBtn(
           530,
@@ -2867,10 +3789,26 @@
           15,
         );
       else {
-        panel(530, 347, 178, 48, 4);
-        label("Врагов  " + (units.length + queue.length), 619, 368, 12);
-        b(544, 381, 150, 3, ink);
-        b(544, 381, 150 * (1 - queue.length / total), 3, gold);
+        panel(530, 347, 178, 48, shield ? 2 : shieldCD > 0 ? 4 : 5);
+        btn(530, 347, 178, 48, protect, "Щит защищает башню на 3,2 секунды");
+        sprite(
+          "....#..../..##w##../##wwwww##/#wtttttw#/#wttwttw#/#wttwttw#/.#wtwtw#./..#wtw#../...#w#.../....#....",
+          543,
+          358,
+          paints,
+          2.4,
+        );
+        label(
+          shield
+            ? "Щит  " + shield.toFixed(1) + " с"
+            : shieldCD
+              ? "Ещё " + Math.ceil(shieldCD) + " с"
+              : "Щит  [E]",
+          634,
+          362,
+          13,
+        );
+        label("Врагов  " + (units.length + queue.length), 634, 381, 10, cream);
       }
       if (focus === -2) {
         let price = keep * 55;
@@ -2884,10 +3822,12 @@
           "left",
         );
         label(
-          keep < 5 ? "Урон +14, радиус +10, жизни +2" : "Максимальный уровень",
+          keep < 5
+            ? "Урон +14, радиус +10, здоровье +20"
+            : "Максимальный уровень",
           101,
           308,
-          10,
+          9,
           cream,
           "left",
         );
@@ -2905,8 +3845,9 @@
             }
             buy(price, () => {
               profile.keep = ++keep;
-              hp += 2;
-              startHP += 2;
+              hp += 20;
+              startHP += 20;
+              bark("upgrade", 2);
             });
           },
           keep === 5 ? 4 : 3,
@@ -2919,7 +3860,7 @@
           price = upgradePrice(t),
           refund = floor(t.spent * 0.7);
         let d = defs[t.type],
-          y = t.y > 267 ? 62 : 280;
+          y = toScreen(t.x, t.y)[1] > 246 ? 99 : 280;
         panel(107, y, 506, 59);
         label(d[0] + "   " + l + "/3", 124, y + 18, 12, gold, "left");
         label(
@@ -2934,12 +3875,10 @@
           "left",
         );
         label(
-          l < 3
-            ? "Дальше  +" + round(d[3] * 0.78) + " урона, +9 радиуса"
-            : "Максимальный уровень",
+          perks[t.type][0] + "   " + t.shots + "/" + perks[t.type][1],
           124,
           y + 47,
-          8,
+          9,
           "#ace6ff",
           "left",
         );
@@ -3004,15 +3943,11 @@
           label(hints[i], x + 45, y + 24, 8.8, "#a8daff", "left");
         }
         label(
-          bosses[stage - 1] +
-            "   ·   " +
-            bossHP[stage - 1] +
-            " здоровья   ·   " +
-            (stage <= 4
-              ? "Призывает подмогу"
-              : stage <= 8
-                ? "Создаёт ледяной щит"
-                : "Щит и подкрепление"),
+          bossSkills[stage - 1][0] +
+            "   −" +
+            bossSkills[stage - 1][2] +
+            "   •   " +
+            bossSkills[stage - 1][1],
           360,
           316,
           10,
@@ -3026,15 +3961,15 @@
         panel(107, 37, 506, 331);
         label("Как играть", 360, 67, 20, gold);
         let lines = [
-          "Выбери уровень на карте. В третьей волне появится босс.",
-          "Защити ворота. Если пройдёт босс, уровень проигран.",
-          "На карте золото тратится на карты, крепость и её защиту.",
-          "На каждый бой выдаётся отдельный запас монет.",
-          "В колоде выбери купленную карту, затем слот для замены.",
-          "1–4 — выбрать постройку. Щелчок на поле — построить.",
-          "Нажми на постройку или мопса для улучшения.",
-          "F — отпугнуть врагов. Пробел — начать волну или пауза.",
-          "Три звезды дают за победу без потери жизней.",
+          "На третьей волне босс начнёт обстрел крепости.",
+          "Когда появится отсчёт удара, подними щит клавишей E.",
+          "Здоровье замка на нуле — уровень проигран.",
+          "Камера — WASD, стрелки, мини-карта или перетаскивание.",
+          "Колесо — масштаб. Home — обзор. C — к замку.",
+          "1–4 — выбор, щелчок — постройка или улучшение.",
+          "Полоска под орудием показывает заряд способности.",
+          "F — отпугнуть врагов. Пробел — волна или пауза.",
+          "Три звезды дают за победу без потери здоровья.",
         ];
         lines.forEach((s, j) => label(s, 360, 103 + j * 23, 11));
         doBtn(263, 310, 194, 39, "Понятно", () => (mode = ""), 2, 14);
@@ -3076,7 +4011,7 @@
       } else {
         if (!over)
           doBtn(205, 162, 310, 32, "Продолжить", () => (paused = false), 2, 12);
-        else label("Прорыв на волне " + wave, 360, 178, 12, "#ffba9b");
+        else label("Волна " + wave + "  ·  " + loss, 360, 178, 12, "#ffba9b");
         doBtn(
           205,
           202,
@@ -3122,7 +4057,10 @@
             : selected >= 0
               ? "Выбери место • ПКМ для отмены"
               : "";
-      if (msg) {
+      if (
+        msg &&
+        !units?.some((e) => e.i === 6 && e.cast > 0 && scene === "battle")
+      ) {
         let w = msg.length * 6.8 + 28,
           y = scene === "battle" ? 51 : scene === "map" ? 302 : 248;
         panel(360 - w / 2, y, w, 27);
@@ -3132,32 +4070,25 @@
       finish();
     }
     cv.oncontextmenu = (e) => e.preventDefault();
-    cv.onpointerdown = (e) => {
-      track(e);
-      audio();
-      if (e.button === 2) {
-        selected = focus = swap = -1;
-        ttl = 0;
+    bindCamera();
+    onkeydown = (e) => {
+      if (
+        canMove() &&
+        [
+          "KeyA",
+          "KeyD",
+          "KeyW",
+          "KeyS",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+        ].includes(e.code)
+      ) {
+        keys.add(e.code);
+        e.preventDefault();
         return;
       }
-      let q = buttons.find((q) => inside(q.x, q.y, q.w, q.h));
-      if (q) {
-        ttl = 0;
-        q.fn();
-        tone(490, 0.06, 0.022, 310);
-      } else if (scene === "battle" && !paused && !mode && !over) {
-        let [x, y] = mouse.map(round);
-        if (selected >= 0) place(x, y);
-        else if (inside(556, 118, 107, 135)) focus = focus === -2 ? -1 : -2;
-        else {
-          let j = spots.findIndex((t) => inside(t.x - 17, t.y - 42, 34, 47));
-          focus = focus === j ? -1 : j;
-        }
-      }
-      if (e.pointerType === "touch") mouse = [-99, -99];
-      render();
-    };
-    onkeydown = (e) => {
       if (e.repeat) return;
       audio();
       if (e.code === "Escape") {
@@ -3174,6 +4105,11 @@
         else launch();
       } else if (!paused) {
         if (e.code === "KeyF") fart();
+        if (e.code === "KeyE") protect();
+        if (e.code === "KeyC") center(GX, GY);
+        if (e.code === "Home") center(600, 337, 0.6);
+        if (e.code === "Equal" || e.code === "NumpadAdd") zoom(1);
+        if (e.code === "Minus" || e.code === "NumpadSubtract") zoom(-1);
         if ("1234".includes(e.key)) choose(profile.deck[+e.key - 1]);
       }
     };
@@ -3186,6 +4122,7 @@
       prev = t;
       globalTime += dt;
       ttl -= dt;
+      if (canMove()) cameraStep(dt);
       if (!paused && !over && !mode) {
         if (scene === "battle")
           for (let j = 0; j < speed && !over; j++) tick(dt);
