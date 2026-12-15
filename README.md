@@ -2,7 +2,7 @@
 
 Пиксельная стратегия для Windows 10 и 11 x64. Защити замок от пяти армий. На каждом уровне четыре волны и свой босс.
 
-**[Скачать игру для Windows x64](https://github.com/ratmirkoch-rgb/mops-defense/releases/latest/download/MopsDefense-Windows-x64.zip)**
+**[Скачать игру для Windows x64](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/main/downloads/MopsDefense-Windows-x64.zip)**
 
 ## Запуск
 
