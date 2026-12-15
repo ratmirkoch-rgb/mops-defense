@@ -1,12 +1,28 @@
 local B = if game
 	then require(game:GetService("ReplicatedStorage"):WaitForChild("Pug"):WaitForChild("Book"))
 	else require("../shared/Book")
+local P = if game then require(script.Parent:WaitForChild("Pixels")) else require("./Pixels")
 local A = {}
+local image, time
 local r
 local ink, white, gold = "21182F", "FFF4CF", "FFCF4C"
 local floor, abs = math.floor, math.abs
-function A.bind(rect)
+function A.bind(rect, blit, clock)
+	image = blit
+	time = clock
 	r = rect
+end
+function A.draw(key, x, y, s)
+	local img = P.library[key]
+	local u = x - img.u * s
+	local v = y - img.v * s
+	if image then
+		image(img, u, v, img.w * s, img.h * s)
+		return
+	end
+	for _, p in ipairs(P.spans(img)) do
+		r(u + p[1] * s, v + p[2] * s, p[3] * s, p[4] * s, p[5], p[6])
+	end
 end
 local function box(x, y, w, h, c, a)
 	r(x + 3, y, w - 6, h, c, a)
@@ -16,8 +32,8 @@ end
 A.box = box
 function A.panel(x, y, w, h, k)
 	local p = ({
-		{ "FFCA7D", "694354", "38283B", "271E35" },
-		{ "BDF380", "56BF59", "318E53", "1D5C48" },
+		{ "FFDC91", "493348", "34263A", "241A2A" },
+		{ "CFFA77", "73C549", "47A044", "1E533B" },
 		{ "8EEAFA", "408EE3", "2D64BA", "194477" },
 		{ "FFF48C", "F6AC32", "DE791D", "783B22" },
 		{ "E6BCFF", "AF5CD7", "8147AC", "4D3079" },
@@ -29,18 +45,22 @@ function A.panel(x, y, w, h, k)
 	box(x + 4, y + 5, w - 8, h - 10, p[4])
 	box(x + 5, y + 5, w - 10, h - 15, p[3])
 	box(x + 5, y + 5, w - 10, floor(h * 0.42), p[2])
-	if w > 100 then
-		for _, d in ipairs({ 8, w - 12 }) do
-			r(x + d, y + 8, 4, 4, p[1])
+	r(x + 9, y + 6, w - 18, 2, "FFFFFF", 0.82)
+	if w > 60 then
+		for _, u in ipairs({ x + 6, x + w - 11 }) do
+			for _, v in ipairs({ y + 6, y + h - 13 }) do
+				r(u, v, 4, 5, p[4])
+				r(u, v, 3, 3, p[1])
+			end
 		end
 	end
 end
-local function oval(x, y, w, h, col, steps)
+local function oval(x, y, w, h, col, steps, alpha)
 	local n = steps or 9
 	for i = 1, n do
 		local a = math.sqrt(1 - ((i - 0.5) * 2 / n - 1) ^ 2)
 		local v = math.round(y - h + (i - 1) * 2 * h / n)
-		r(x - math.round(w * a), v, math.round(w * a) * 2, math.round(y - h + i * 2 * h / n) - v, col)
+		r(x - math.round(w * a), v, math.round(w * a) * 2, math.round(y - h + i * 2 * h / n) - v, col, alpha)
 	end
 end
 A.oval = oval
@@ -66,34 +86,25 @@ local function sprite(rows, x, y, s, p)
 	end
 end
 function A.coin(x, y, s)
-	sprite(
-		"..#####../.#wgggb#./#wgwwwgb#/#wgooggb#/#ggooggb#/#gggggob#/.#goooo#./..#####..",
-		x - 4 * s,
-		y - 4 * s,
-		s,
-		{ ["#"] = ink, w = "FFFA9A", g = "FFDF33", o = "EA921C", b = "AC5427" }
-	)
+	A.draw("coin", x, y, s)
 end
 function A.star(x, y, s, lit)
-	sprite(
-		"....g..../...gwg.../...ggg.../ggggggggg/.ggggggg./..ggggg../..ggggg../.ggg.ggg./.gg...gg.",
-		x - 4 * s,
-		y - 4 * s,
-		s,
-		{ g = if lit then gold else "72677F", w = white }
-	)
+	if lit then
+		A.draw("star", x, y, s)
+	else
+		sprite(
+			"....g..../...ggg.../ggggggggg/.ggggggg./..ggggg../.ggg.ggg./.gg...gg.",
+			x - 4 * s,
+			y - 4 * s,
+			s,
+			{ g = "7F7484" }
+		)
+	end
 end
 function A.dog(x, y, s, id, hat, scarf)
-	local dog = B.pugs[id]
-	local p =
-		{ ["#"] = ink, f = dog[3], d = dog[4], m = "523642", w = "FFFFFF", p = "FF6578", r = B.scarves[scarf], g = gold }
-	sprite(
-		"...###########.../.##fffffffffff##./#mm#ffddfddff#mm#/#mm#fffffffff#mm#/#m#fddfffffddf#m#/#mfd##dfffd##dfm#/.#f#ww#ddd#ww#f#./.#f#w##mmm##w#f#./.#fd##m###m##df#./.#dffm#####mffd#./..#dfm##m##mfd#../...#dfm#p#mfd#.../....#dmpppmd#..../...#rrrrgrrrr#.../....####g####....",
-		x - 8 * s,
-		y - 7 * s,
-		s,
-		p
-	)
+	s *= 0.86
+	A.draw("dog" .. id .. "s" .. scarf, x, y, s)
+	y -= 3 * s
 	local a = x - 5 * s
 	local b = y - 11 * s
 	if hat == 2 then
@@ -165,6 +176,10 @@ local patterns = {
 	"..gggg./.ggss../ggss.../ggs...w/ggss.../.ggss../..gggg.",
 }
 function A.weapon(i, x, y, s)
+	if i <= 10 then
+		A.draw("card" .. i, x, y, s * 0.57)
+		return
+	end
 	local c = B.colors[B.cards[i][2]]
 	local k = ({
 		"F7AC43",
@@ -204,38 +219,24 @@ function A.weapon(i, x, y, s)
 			r(x + j * 5 * s, y - 1.5 * s, s * 2, s, c)
 		end
 	end
-	sprite(patterns[i], x - 3 * s, y - 3 * s, s, { g = k, s = if i > 10 then c else "626082", w = white })
+	local x0, y0 = x - 3.5 * s, y - 3.5 * s
+	for _, d in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+		sprite(patterns[i], x0 + d[1] * s * 0.37, y0 + d[2] * s * 0.37, s, { g = ink, s = ink, w = ink })
+	end
+	sprite(patterns[i], x0, y0, s, { g = k, s = c, w = white })
+	local j = 0
+	for row in patterns[i]:gmatch("[^/]+") do
+		for n = 1, #row do
+			if row:sub(n, n) ~= "." then
+				r(x0 + (n - 1) * s, y0 + j * s, s, s * 0.26, white, 0.53)
+				r(x0 + (n - 1) * s, y0 + (j + 0.69) * s, s, s * 0.31, ink, 0.63)
+			end
+		end
+		j += 1
+	end
 end
-local allies = {
-	"...rrr.../...ss..w./..swws.w./..s##s.s./..sffs.s./.sbbbs.s./ssbggsss/.sbbbs.../..s.s....",
-	"r........rr/rw......rw./.rgg..rww../..rggsgw.../...rwg...../....grr..../...gs.rr.../..gs...r.../.gs........",
-	"bbbbbbbbbbbbb/bwwbbbbbwwbbb/bbbbooooobbbb/booooooooooob/bbbbooooobbbb/bwwbbbbbbbwwb/bbbbbbbbbbbbb",
-	"........sss/.....ssswss/..ssswsssss/sswwssss.../ssssssooo../.sssoo###o./...so#ggg#o/....o#ggg#o/.....o###o.",
-	"......rrr..../.....swws..../.o.o.s##s.../.oooosffs.../ow#oobbbbs../ooooobggbso./wo.oooooooor/....oooooo.o/...oo...oo../...s....s...",
-	"....###..../....###..../...#fff#.../..#fffff#../..f#fff#f../..fffrrff../.fffffffff./ffwfffffwff/.fwwwwwwwf./..swwwwws../..ff...ff..",
-	".......g.../......ggg../....gggggg./wwwwgggggg./....ssssss./.gggggggggg/ggwwggggggg/.#########./..swswsws..",
-	".......r...g../....g..rr.gg../..g.gg.rrgggr./.ggggggggggrr./gg#gggggggrgr./gggggggggrggg./.wwwggggg..ggg/....googgg..gg/rr..goooggggg./....g...g.....",
-}
 function A.ally(i, x, y, s)
-	local a = allies[i]
-	local width = #string.match(a, "[^/]+")
-	local _, height = string.gsub(a, "/", "")
-	sprite(
-		a,
-		x - width * s / 2,
-		y - (height + 1) * s,
-		s,
-		{
-			s = "7C859E",
-			f = "FFC186",
-			g = if i == 7 then "85A64F" else "7FDD55",
-			b = "428AF5",
-			o = "BC7948",
-			r = "FF564A",
-			w = white,
-			["#"] = ink,
-		}
-	)
+	A.draw("guard" .. i, x, y - s * 5, s * (if i == 3 then 0.48 else 0.6))
 end
 function A.tree(x, y, s, z)
 	oval(x + s, y, 12 * s, 4 * s, "293049", 3)
@@ -259,176 +260,101 @@ function A.tree(x, y, s, z)
 		for _, d in ipairs({ { -6, -12 }, { 5, -12 }, { 0, -19 } }) do
 			local u = x + d[1] * s
 			local v = y + d[2] * s
-			box(u - 8 * s, v - 6 * s, 16 * s, 14 * s, a[5])
-			box(u - 7 * s, v - 7 * s, 14 * s, 11 * s, a[4])
-			r(u - 5 * s, v - 6 * s, 7 * s, 2 * s, a[3])
+			oval(u, v, 9 * s, 8 * s, a[5], 5)
+			oval(u, v - s, 8 * s, 6 * s, a[4], 5)
+			oval(u - 2 * s, v - 4 * s, 4 * s, 2 * s, a[3], 3)
 		end
 	end
 end
-local materials = {
-	"C2AE99",
-	"C58A58",
-	"A1BAD8",
-	"38B98C",
-	"378CC9",
-	"F4BE54",
-	"DA5263",
-	"AFE3EB",
-	"514670",
-	"7C43AA",
-	"F4EBD1",
-}
 function A.fort(x, y, s, p, preview)
 	local skin = p.skin
 	local k = B.skins[skin]
 	local function block(a, b, w, h, col)
 		r(x + a * s, y + b * s, w * s, h * s, col)
 	end
-	oval(x, y + 2 * s, 36 * s, 7 * s, "302239", 5)
+	oval(x + 4 * s, y + 2 * s, 35 * s, 7 * s, "251836", 9, 0.57)
 	if not preview and table.find(p.mods, 3) then
-		oval(x, y, 42 * s, 11 * s, "45D8ED")
-		oval(x, y, 32 * s, 8 * s, "437B67")
+		for j, c in ipairs({ "65432C", "5DE6EE", "2FA4DD", "1A74AB", "385F54", "79A438" }) do
+			oval(x, y, (49 - j * 3) * s, (21 - j * 1.7) * s, c, 13)
+		end
 		for j = 1, 6 do
-			block(-42 + j * 4, -5, 3, 11, "C48C52")
+			block(-48 + j * 4, -5, 4, 11, ink)
+			block(-48 + j * 4, -4, 3, 9, "D29355")
+		end
+		for j = 1, 9 do
+			local a = j * 0.6 + time * 0.33
+			block(37 * math.cos(a), 15 * math.sin(a), 3, 1, white)
 		end
 	end
-	for _, j in ipairs({ -1, 1 }) do
-		block(j * 21, -49, 2, 44, ink)
-		block(j * 21 + (j == -1 and -11 or 1), -49, 12, 9, k[4])
-		if skin > 1 then
-			block(22 * j - 5, -31, 11, 32, ink)
-			block(22 * j - 4, -29, 9, 28, k[3])
-			block(22 * j - 2, -22, 4, 8, k[4])
+	if skin >= 2 then
+		for _, j in ipairs({ -1, 1 }) do
+			local q = j * 24
+			block(q - 5, -27, 11, 28, ink)
+			block(q - 4, -26, 9, 25, k[3])
+			for h = 0, 5 do
+				block(q - 4, -25 + h * 4, 6, 3, k[2])
+				block(q - 4, -25 + h * 4, 6, 0.7, "E6D8BE")
+			end
+			block(q - 1, -19, 3, 6, ink)
 			if skin % 3 ~= 0 then
-				for h = 0, 4 do
-					block(22 * j - 7 + h, -31 - 2 * h, 15 - h * 2, 3, if h == 4 then gold else k[4])
+				for h = 0, 9 do
+					local w = 7 - h * 0.64
+					block(q - w, -28 - h, 2 * w + 1, 1, ink)
+					block(q - w + 1, -28 - h, w, 1, k[4])
+					block(q + 1, -28 - h, w - 1, 1, k[3])
 				end
 			else
 				for h = -1, 1 do
-					block(22 * j + h * 4 - 1, -35, 3, 6, k[2])
+					block(q + h * 4 - 1, -30, 3, 5, k[2])
 				end
+			end
+			if skin >= 5 then
+				block(q - 1, -39, 3, 3, gold)
+				block(q - 5, -9, 11, 2, gold)
+			end
+			if skin >= 9 then
+				block(q - 2, -42, 5, 3, k[4])
+				block(q, -45, 1, 4, white)
 			end
 		end
 	end
-	block(-19, -32, 39, 34, ink)
-	block(-18, -30, 37, 30, k[3])
-	for v = 0, 4 do
-		for j = 0, 3 do
-			block(-17 + j * 9, -28 + v * 6, 8, 5, if j == 3 then k[3] else materials[skin])
-		end
+	A.draw("castle" .. skin, x, y, s * 0.61)
+	local v = y - s * 46 + math.sin(time * 3) * 0.52 * s
+	A.dog(x, v, s * 1.48, p.dog, p.hat, p.scarf)
+	for _, j in ipairs({ -1, 1 }) do
+		sprite(
+			".#####./#aaaaa#/#ccccc#/#cbcbc#/.#####.",
+			x + (j * 7 - 4) * s,
+			y - 37 * s,
+			1.17 * s,
+			{ ["#"] = ink, a = B.pugs[p.dog][4], c = B.pugs[p.dog][3], b = "B27348" }
+		)
 	end
-	block(-21, -34, 43, 7, ink)
-	block(-20, -33, 41, 4, k[2])
-	block(-19, -29, 39, 1, k[4])
-	for j = -2, 2 do
-		block(j * 8 - 3, -38, 6, 7, k[2])
-		block(j * 8 - 3, -38, 6, 1, white)
-	end
-	block(-7, -17, 15, 18, ink)
-	block(-5, -15, 11, 15, "894230")
-	block(0, -15, 1, 15, ink)
-	block(-5, -7, 11, 2, gold)
 	if skin >= 6 then
-		block(-17, -26, 5, 15, k[4])
-		block(12, -26, 5, 15, k[4])
-		block(-3, -25, 7, 6, k[4])
+		block(-2, -27, 5, 5, ink)
+		block(-1, -26, 3, 3, k[4])
+		block(-1, -26, 1, 1, white)
 	end
-	if skin >= 9 then
-		for i = -1, 1 do
-			block(i * 16 - 1, -42, 3, 7, "F9D858")
-		end
-	end
-	A.dog(x, y - 46 * s, s * 1.85, p.dog, p.hat, p.scarf)
 end
-function A.enemy(i, x, y, s, boss)
-	local k = B.enemy[i][5]
-	oval(x, y, 9 * s, 2 * s, "31243E", 3)
+function A.enemy(i, x, y, s, boss, offset, phase)
 	if i == 7 then
-		k = B.zones[math.ceil(boss / 2)][4]
-		for _, d in ipairs({ -1, 1 }) do
-			r(x + d * 10 * s - 3 * s, y - 11 * s, 6 * s, 9 * s, ink)
-			r(x + d * 10 * s - 2 * s, y - 10 * s, 4 * s, 5 * s, k)
-			for j = 0, 3 do
+		oval(x + 4 * s, y, s * 10, s * 2, "29152B", 9, 0.47)
+		A.draw("chief" .. boss, x, y, s * 0.55)
+		if phase > 0 then
+			for j = 1, 12 do
+				local a = j + time * 2
 				r(
-					x + d * (8 + j) * s - s,
-					y - (14 + j) * s,
-					3 * s,
-					3 * s,
-					if boss % 2 == 1 then gold else "ADFBFF"
+					x + math.cos(a) * s * 12,
+					y - s * 10 + math.sin(a) * s * 10,
+					s * 0.8,
+					s * 0.8,
+					if phase == 2 then "FF492D" else gold
 				)
 			end
 		end
-		if boss % 2 == 0 then
-			r(x - 5 * s, y - 19 * s, 11 * s, 5 * s, gold)
-			r(x - s, y - 19 * s, 3 * s, 3 * s, "ED4732")
-		end
-	elseif i == 5 or i == 11 then
-		r(x - 10 * s, y - 10 * s, s * 20, 5 * s, k)
-	elseif i == 8 then
-		r(x - 10 * s, y - 18 * s, 2 * s, s * 18, "F7E297")
-	elseif i == 12 then
-		r(x - 6 * s, y - 17 * s, 12 * s, 5 * s, "BAFBFF")
-	end
-	if i == 2 then
-		box(x - 6 * s, y - 6 * s, s * 13, 6 * s, k)
 	else
-		r(x - 5 * s, y - 8 * s, 11 * s, 8 * s, ink)
-		r(x - 4 * s, y - 7 * s, 9 * s, 4 * s, k)
-		box(x - 7 * s, y - 15 * s, 15 * s, 10 * s, ink)
-		box(x - 6 * s, y - 14 * s, 13 * s, 8 * s, k)
-		if i == 1 or i == 10 then r(x - 8 * s, y - 13 * s, 15 * s, 2 * s, "EB3D35") end
-		if i == 13 then r(x - 8 * s, y - 17 * s, 16 * s, 5 * s, "F24670") end
+		local frame = if math.sin(time * 9 + offset) > 0 then 1 else 0
+		A.draw("mob" .. i .. "f" .. frame, x, y, s * 0.94)
 	end
-	local h = if i == 2 then 4 else 10
-	for _, j in ipairs({ -3, 3 }) do
-		r(x + j * s, y - h * s, 3 * s, 3 * s, ink)
-		r(x + j * s, y - h * s, s, s, white)
-	end
-	if i == 7 then
-		local style = math.ceil(boss / 2)
-		local function block(u, v, w, h, col)
-			r(x + u * s, y + v * s, w * s, h * s, col)
-		end
-		local edge = B.zones[style][3]
-		for _, j in ipairs({ -1, 1 }) do
-			if style == 1 then
-				block(j * 3, -7, 1, 3, white)
-			elseif style == 2 then
-				block(4 * j, -16, 2, 3, "B27744")
-				block(5 * j, -16, 2, 2, edge)
-			elseif style == 3 then
-				for n = 0, 2 do
-					block(j * (7 + n), -5 - n * 2, 2, 4, edge)
-				end
-			elseif style == 4 then
-				block(j * 6, -14, 2, 10, gold)
-				block(j * 4, -4, 3, 2, edge)
-			elseif style == 5 then
-				block(j * 3, -8, 2, 2, "FF465E")
-				block(j * 3, -15, 2, 2, white)
-			elseif style == 6 then
-				for n = 0, 4 do
-					block(j * (5 + n * 2), -3 + n % 3, 3, 3, edge)
-				end
-			elseif style == 7 then
-				block(j * 6, -15, 2, 9, edge)
-				block(j * 4, -11, 3, 1, gold)
-			elseif style == 8 then
-				block(j * 2, -16, 7, 2, ink)
-				block(j * 2, -7, 2, 2, gold)
-			elseif style == 9 then
-				for n = 0, 3 do
-					block(j * (5 + n), -7 + n, 2, 3, if n % 2 == 0 then gold else "FF5426")
-				end
-			else
-				for n = 0, 5 do
-					block(j * (11 + n), -12 - n, 2, 9 - n, if n % 2 == 0 then "7842B4" else "CC79FF")
-				end
-			end
-		end
-		block(-1, -14, 3, 3, edge)
-		block(0, -13, 1, 1, white)
-	end
-	if i == 9 then box(x + 3 * s, y - 7 * s, 6 * s, 7 * s, "498AC5") end
 end
 return A

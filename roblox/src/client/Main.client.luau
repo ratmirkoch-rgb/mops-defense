@@ -4,6 +4,7 @@ local Input = game:GetService("UserInputService")
 local Run = game:GetService("RunService")
 local B = require(Rep:WaitForChild("Pug"):WaitForChild("Book"))
 local V = require(script.Parent:WaitForChild("View"))
+local Pixels = require(script.Parent:WaitForChild("Pixels"))
 local event = Rep:WaitForChild("PugEvent")
 local gui = Instance.new("ScreenGui")
 gui.Name = "PugDefense"
@@ -43,7 +44,8 @@ resize()
 if workspace.CurrentCamera then workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable end
 game:GetService("ReplicatedFirst"):RemoveDefaultLoadingScreen()
 -- Drawing reuses Instances. Only changed properties are sent to the UI renderer.
-local pools, cache = { [true] = { used = 0, count = 0 }, [false] = { used = 0, count = 0 } }, {}
+local pools, cache =
+	{ texture = { used = 0, count = 0 }, [true] = { used = 0, count = 0 }, [false] = { used = 0, count = 0 } }, {}
 local layer = 0
 local function color(hex)
 	if not cache[hex] then cache[hex] = Color3.fromHex(hex) end
@@ -57,10 +59,14 @@ local function item(isText, x, y, w, h)
 	local idx = pool.count
 	local o = pool[idx]
 	if not o then
-		local node = Instance.new(if isText then "TextLabel" else "Frame")
+		local node =
+			Instance.new(if isText == "texture" then "ImageLabel" elseif isText then "TextLabel" else "Frame")
 		node.BorderSizePixel = 0
 		node.Active = false
-		if isText then
+		if isText == "texture" then
+			node.BackgroundTransparency = 1
+			node.ResampleMode = Enum.ResamplerMode.Pixelated
+		elseif isText then
 			node.Font = Enum.Font.GothamBold
 			node.TextStrokeColor3 = color("21182F")
 			node.TextStrokeTransparency = 0.12
@@ -143,6 +149,55 @@ local g = {
 	untilTime = 0,
 	msg = "",
 }
+-- Two local textures, one for all actors and one for the current scene.
+-- With restricted image APIs or a low memory budget, draw the sprites as
+-- pixel spans instead and use the lightweight scenery in View.
+local function texture(bitmap)
+	local size = Vector2.new(bitmap.w, bitmap.h)
+	local object = game:GetService("AssetService"):CreateEditableImage({ Size = size })
+	if not object then error("No image memory") end
+	object:WritePixelsBuffer(Vector2.zero, size, bitmap.pixels)
+	return { object = object, content = Content.fromObject(object) }
+end
+local ok, atlas = pcall(function()
+	return texture(Pixels.atlas())
+end)
+if ok then
+	local key, background
+	function g.scene(name, build)
+		if name == key then return g.ground end
+		if background then
+			background.object:Destroy()
+			background = nil
+		end
+		g.ground = nil
+		local bitmap = build()
+		local allocated, result = pcall(texture, bitmap)
+		if not allocated then
+			g.scene = nil
+			return nil
+		end
+		key = name
+		background = result
+		g.ground = bitmap
+		bitmap.pixels = nil
+		return bitmap
+	end
+	function g.image(img, x, y, w, h)
+		local o = item("texture", x, y, w, h)
+		if not o then return end
+		local source = if img == g.ground then background else atlas
+		if source ~= o.source then
+			o.node.ImageContent = source.content
+			o.source = source
+		end
+		if o.img ~= img then
+			o.node.ImageRectOffset = Vector2.new(img.x or 0, img.y or 0)
+			o.node.ImageRectSize = Vector2.new(img.w, img.h)
+			o.img = img
+		end
+	end
+end
 -- Static terrain is always the first, rectangle-only draw pass. Preserve its
 -- instances while the camera is still. Dynamic scenery draws above this layer.
 local terrainCache = {}
@@ -225,7 +280,15 @@ event.OnClientEvent:Connect(function(v)
 		g.pending = nil
 	end
 	if g.profile and v.profile.rank ~= g.profile.rank then g.choice = v.profile.skin end
+	g.previous = nil
 	if v.b then
+		if g.b and g.b.n == v.b.n and v.b.running and not v.b.paused and g.b.wave == v.b.wave then
+			g.previous = {}
+			g.received = g.time
+			for _, unit in ipairs(g.b.units) do
+				g.previous[unit[1]] = unit
+			end
+		end
 		if not g.b or v.b.n ~= g.b.n or g.b.over ~= "" and v.b.over == "" then
 			g.path = B.path(v.b.n)
 			resetCamera()
@@ -323,7 +386,7 @@ local function action(cmd, i, j, x, y)
 	elseif cmd == "resetcam" then
 		resetCamera()
 	elseif cmd == "mini" then
-		pan((x - 1058) / 0.098 - 640 / g.zoom, (y - 97) / 0.088 - 360 / g.zoom)
+		pan((x - (g.miniX or 1058)) / 0.098 - 640 / g.zoom, (y - 97) / 0.088 - 360 / g.zoom)
 	else
 		send(cmd, i)
 	end
@@ -442,7 +505,7 @@ Run.RenderStepped:Connect(function(dt)
 			pan(g.x + dt * dx * 530 / g.zoom, g.y + dt * dy * 530 / g.zoom)
 		end
 	end
-	if elapsed < 1 / 20 then return end
+	if elapsed < 1 / (if g.image then 30 else 18) then return end
 	elapsed = 0
 	if g.time - g.lastFx > 0.25 then g.fx = {} end
 	if g.build and Input.MouseEnabled then

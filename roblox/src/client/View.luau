@@ -2,6 +2,7 @@ local B = if game
 	then require(game:GetService("ReplicatedStorage"):WaitForChild("Pug"):WaitForChild("Book"))
 	else require("../shared/Book")
 local A = if game then require(script.Parent:WaitForChild("Art")) else require("./Art")
+local Scene = if game then require(script.Parent:WaitForChild("Scene")) else require("./Scene")
 local V = {}
 local floor, max, min, cos, sin = math.floor, math.max, math.min, math.cos, math.sin
 local ink, white, gold = "211A31", "FFF4D1", "FFDA5B"
@@ -51,31 +52,14 @@ local function backdrop(z)
 	end
 end
 local function island(x, y, z)
-	local a = B.zones[z]
-	local w = 271
-	for j = -15, 15 do
-		local k = math.sqrt(1 - (j / 15.6) ^ 2)
-		local u = x + j * 17
-		local h = floor((211 + sin(j * 3) * 22) * k)
-		r(u, y, 18, h + 12, ink)
-		r(u, y, 18, h + 4, a[8])
-		r(u, y + 10, 5, h - 10, "181636", 0.66)
+	local rock = Scene.region(z)
+	A.draw(rock.name, x, y, 1.78)
+	for _, d in ipairs({ { -206, 6 }, { -175, -32 }, { 65, 109 }, { 164, 46 }, { 34, -87 } }) do
+		A.tree(x + d[1], y + d[2], 2.18, z)
 	end
-	A.oval(x, y, w, 137, a[5], 27)
-	A.oval(x, y - 14, w, 132, a[2], 27)
-	for j = 1, 110 do
-		local u = x + cos(j * 7.6) * (j % 13) * 20
-		local v = y - 23 + sin(j * 7.6) * (j % 13) * 9
-		r(u, v, 7 + j % 7, 3, a[3])
-		if j % 4 == 0 then r(u + 4, v - 5, 4, 4, white) end
-	end
-	for _, d in ipairs({ { -222, 1 }, { 172, 53 }, { -93, 90 }, { 74, -115 }, { 200, -46 }, { -70, -107 } }) do
-		A.tree(x + d[1], y + d[2], 2.1, z)
-	end
-	for j = 0, 6 do
-		local h = 98 + sin(j + time * 3) * 5
-		r(x + 16 + j * 5, y + 115, 6, h, if j % 3 == 0 then "B7F5FF" else "4DBFF6")
-		r(x + 16 + j * 5, y + 115 + (j * 17 + time * 45) % 72, 4, 16, white)
+	for j = 0, 7 do
+		r(x + 10 + j * 4, y + 126, 4, 80 + sin(j + time * 3) * 6, if j % 3 == 0 then "C3FAFF" else "38AFFF")
+		r(x + 10 + j * 4, y + 126 + (time * 43 + j * 6) % 72, 4, 6, "F1FFFF")
 	end
 end
 local points = {
@@ -90,29 +74,71 @@ local points = {
 	{ 1008, 260 },
 	{ 860, 243 },
 }
+local function mill(bg, x, y, s)
+	if bg.mill then
+		A.draw("rotor" .. (math.floor(time * 11) % 12), x + bg.mill[1] * s, y + bg.mill[2] * s, 0.95 * s)
+	end
+end
 local function map()
 	local z = g.region
-	backdrop(z)
-	island(316, 342, z)
-	island(961, 316, z)
-	for i = 0, 23 do
-		local v = 309 + i * 2 + sin(i / 23 * math.pi) * 35
-		local x = 511 + i * 11
-		r(x, v, 13, 30, ink)
-		r(x + 1, v, 10, 27, "CA783B")
-		r(x + 3, v, 3, 27, "FFD380")
-		if i % 4 == 0 then r(x, v - 7, 6, 40, ink) end
-	end
-	for j = 1, 9 do
-		local x, y = unpack(points[j])
-		local ex, ey = unpack(points[j + 1])
-		if j == 5 then
-			ex = 526
-			ey = 321
-			A.line(753, 366, 822, 355, 22, "F7CC78")
+	local bg = g.scene and g.scene("region" .. z, function()
+		return Scene.map(z, points)
+	end)
+	if bg then
+		g.image(bg, 0, 0, 1280, 720)
+		mill(bg, 0, 0, 1280 / bg.w)
+		for i = 1, 10 do
+			local x = ((i * 193 + time * 17) % 1360) - 40
+			local y = 98 + i % 3 * 9 + sin(time + i) * 6
+			for j = -1, 1, 2 do
+				for k = 0, 3 do
+					r(x + j * k * 2, y + k * sin(4 * time + i) * 1.5, 3, 2, "264C71")
+				end
+			end
 		end
-		A.line(x, y, ex, ey, 26, "BD793C")
-		A.line(x, y, ex, ey, 19, "FFDC88")
+		for i = 1, 2 do
+			local u, v = if i == 1 then 236 else 1027, if i == 1 then 440 else 406
+			for j = 0, 13 do
+				r(
+					u + 2 * j,
+					v,
+					2,
+					88 + sin(j + time * 4) * 5,
+					({ "257CDC", "5AE1FF", "D9FFFE", "46CFFA" })[j % 4 + 1]
+				)
+				r(u + 2 * j, v + (j * 12 + time * 86) % 75, 2, 9, white)
+			end
+			for j = 1, 5 do
+				A.oval(u + 12 + j * 8 - 24, v + 87 + sin(j + time * 3) * 3, 14, 6, "C3F6FF", 4)
+			end
+			A.oval(u + 14, v, 15, 4, "9EEDFF", 5)
+		end
+	else
+		backdrop(z)
+		island(316, 326, z)
+		island(961, 294, z)
+		A.draw("keep", 1130, 239, 1.36)
+		A.draw("mill", 361, 272, 1.55)
+		A.draw("rotor" .. (math.floor(time * 11) % 12), 361, 233, 1.55)
+		for i = 0, 23 do
+			local v = 309 + i * 2 + sin(i / 23 * math.pi) * 35
+			local x = 511 + i * 11
+			r(x, v, 13, 30, ink)
+			r(x + 1, v, 10, 27, "CA783B")
+			r(x + 3, v, 3, 27, "FFD380")
+			if i % 4 == 0 then r(x, v - 7, 6, 40, ink) end
+		end
+		for j = 1, 9 do
+			local x, y = unpack(points[j])
+			local ex, ey = unpack(points[j + 1])
+			if j == 5 then
+				ex = 526
+				ey = 321
+				A.line(753, 366, 822, 355, 22, "F7CC78")
+			end
+			A.line(x, y, ex, ey, 26, "BD793C")
+			A.line(x, y, ex, ey, 19, "FFDC88")
+		end
 	end
 	for i, d in ipairs(points) do
 		local x, y = unpack(d)
@@ -123,10 +149,13 @@ local function map()
 			A.oval(x, y, 45, 35, "FFF695")
 			A.dog(x, y - 63 + sin(time * 3) * 3, 3.6, p.dog, p.hat, p.scarf)
 		end
+		A.oval(x + 4, y + 9, 38, 27, "4F3643")
 		A.oval(x, y + 4, 36, 28, ink)
 		A.oval(x, y, 34, 25, if i % 5 == 0 then "FFE060" else "A9C7DA")
 		A.oval(x, y - 2, 30, 22, if unlocked then "E24A3F" elseif i % 5 == 0 then "8C3568" else "445475")
+		r(x - 13, y - 21, 25, 2, if unlocked then "FFB058" else "637E9F")
 		t(x - 28, y - 23, 56, 41, n, 24)
+		if not unlocked then A.draw("lock", x + 27, y + 15, 1.46) end
 		if i % 5 == 0 then
 			box(x + 20, y - 40, 42, 22, "9E2E4B")
 			t(x + 20, y - 42, 42, 26, "БОСС", 12, gold)
@@ -189,7 +218,12 @@ local function card(x, y, i, w, h, selected, cmd, num)
 	local a = B.cards[i]
 	local col = B.colors[a[2]]
 	panel(x, y, w, h, if selected then 4 else 1)
-	box(x + 7, y + 8, w - 14, h - 21, "283552")
+	box(x + 7, y + 8, w - 14, h - 21, if selected then "613C26" else "34263A")
+	if h > 100 then
+		A.oval(x + w / 2, y + 65, 37, 26, "24182B", 9)
+	else
+		A.oval(x + 34, y + 39, 24, 24, "211725", 9)
+	end
 	r(x + 9, y + 9, w - 18, 4, col)
 	if h > 100 then
 		t(x + 4, y + 15, w - 8, 24, a[1], 19, white)
@@ -202,7 +236,7 @@ local function card(x, y, i, w, h, selected, cmd, num)
 			else B.price(i) .. " зол."
 		t(x + 4, y + h - 39, w - 8, 26, caption, 16, gold)
 	else
-		A.weapon(i, x + 31, y + 39, 4.4)
+		A.weapon(i, x + 34, y + 39, 4.4)
 		t(x + 54, y + 15, w - 62, 24, a[1], 17)
 		t(x + 54, y + 38, w - 62, 23, (num or "") .. "   •   " .. a[3], 16, col)
 	end
@@ -425,6 +459,10 @@ local function field()
 	end
 	local function terrain()
 		r(0, 0, 1280, 720, a[2])
+		for j = 1, 120 do
+			local u, v = xy(j * 941 % 1920, j * j * 171 % 1080)
+			A.oval(u, v, (j % 4 + 3) * s * 7, 13 * s, if j % 3 == 0 then a[5] else a[3], 4, 0.88)
+		end
 		for j = 1, 360 do
 			local u = (j * 131 + z * 257) % 1920
 			local v = (j * j * 111 + 17 * b.n + j * 39) % 1080
@@ -435,12 +473,40 @@ local function field()
 				if j % 5 == 0 then r(x, y - 6 * s, 5 * s, 5 * s, white) end
 			end
 		end
-		for j = 0, 82 do
-			local u = (j * 199 + z * 217) % 1910
+		local function openSpace(x, y, margin)
+			for _, q in ipairs(g.path) do
+				if (q.x - x) ^ 2 + (q.y - y) ^ 2 < margin ^ 2 then return false end
+			end
+			return true
+		end
+		for j = 0, 16 do
+			local u = (j * 437 + 121) % 1440 + 105
+			local v = 270 + (j * 361) % 514
+			if not openSpace(u, v, 91) then continue end
+			local x, y = xy(u, v)
+			for k = 0, 3 do
+				r(x + k * 17 * s, y - 12 * s, 7 * s, 20 * s, "733D34")
+				r(x + k * 17 * s, y - 12 * s, 7 * s, 4 * s, "E9B371")
+			end
+			r(x, y - 7 * s, 56 * s, 6 * s, "B5753D")
+		end
+		for j = 0, 76 do
+			local u, v = (j * 113 + b.n * 197) % 1810, 190 + (j * 79) % 671
+			if openSpace(u, v, 95) then
+				local x, y = xy(u, v)
+				for m = 0, 2 do
+					r(x + m * 9 * s, y + m % 2 * 6 * s, 6 * s, 5 * s, if j % 2 == 0 then "FFF7D0" else "FF9B57")
+					r(x + (m * 9 + 2) * s, y + (m % 2 * 6 - 2) * s, 2 * s, 8 * s, "FFD957")
+				end
+			end
+		end
+		for j = 0, 113 do
+			local u = (j * 331 + z * 217) % 1910
 			local v = if j % 2 == 0 then 115 + j * 31 % 84 else 995 - j * 19 % 91
-			if j > 58 then
-				u = 356 + j * 213 % 1132
-				v = 254 + j * 77 % 483
+			if j > 77 then
+				u = 110 + (j * 213 + b.n * 95) % 1432
+				v = 254 + j * 77 % 540
+				if not openSpace(u, v - 45, 93) then continue end
 			end
 			local x, y = xy(u, v)
 			if x > -30 and x < 1310 and y > 0 and y < 800 then A.tree(x, y, (j % 3 + 2.5) * s, z) end
@@ -456,16 +522,40 @@ local function field()
 				end
 			end
 		end
+		for j = 2, #g.path do
+			local q = g.path[j]
+			local x, y = xy(q.x + sin(j * 77) * 27, q.y + cos(j * 34) * 27)
+			r(x, y, 6 * s, 3 * s, if j % 2 == 1 then white else a[8], 0.6)
+		end
 		for j = 2, #g.path, 3 do
 			local q = g.path[j]
 			local x, y = xy(q.x + sin(j) * 20, q.y)
 			r(x, y, 9 * s, 4 * s, a[8], 0.44)
 		end
 	end
-	if g.drawTerrain then
+	local bg = g.scene and g.scene("level" .. b.n, function()
+		return Scene.field(b.n, g.path)
+	end)
+	if bg then
+		g.image(bg, -g.x * s, -g.y * s, 1920 * s, 1080 * s)
+		mill(bg, -g.x * s, -g.y * s, 1920 * s / bg.w)
+	elseif g.drawTerrain then
 		g.drawTerrain(b.n, g.x, g.y, s, terrain)
 	else
 		terrain()
+	end
+	if not bg then
+		local scale = s * 1.85
+		local mx, my = xy(111, if g.path[1].y < 450 then 457 else 332)
+		for j, c in ipairs({ "735038", "DABD63", "7BDDEC", "1DA4D9", "257FBD" }) do
+			A.oval(mx, my, (88 - j * 8) * s, (53 - j * 5) * s, c, 11)
+		end
+		for j = 1, 8 do
+			r(mx + (sin(j * 7) * 32) * s, my + cos(j) * s * 17, 12 * s, 2 * s, "95E8FF")
+		end
+		local tx, ty = xy(1521, if g.path[1].y < 450 then 347 else 326)
+		A.draw("mill", tx, ty, scale)
+		A.draw("rotor" .. (math.floor(time * 11) % 12), tx, ty - 25 * scale, scale)
 	end
 	for j = 1, 22 do
 		local x, y = xy((191 * j + time * 12) % 1920, (73 * j + time * 19) % 1080)
@@ -473,7 +563,7 @@ local function field()
 	end
 	local x, y = xy(1750, 560)
 	if x > -150 and x < 1450 then
-		A.fort(x, y, 2.65 * s, p)
+		A.fort(x, y, 2.96 * s, p)
 		for _, i in ipairs(p.mods) do
 			local u = x + ({ -111, -59, 0, 77, -155, -175, 79, -134 })[i] * s
 			local v = y + ({ -5, -43, 0, -62, 53, -26, 57, -164 })[i] * s
@@ -482,8 +572,8 @@ local function field()
 			end
 			if i ~= 3 then A.ally(i, u, v, (if i == 6 or i == 8 then 5.9 else 4.1) * s) end
 		end
-		box(x - 69 * s, y + 75 * s, 138 * s, 12 * s, ink)
-		r(x - 66 * s, y + 78 * s, 132 * s * b.hp / b.maxHP, 6 * s, if b.shield > 0 then "45F9FF" else "91EA56")
+		box(x - 69 * s, y + 64 * s, 138 * s, 12 * s, ink)
+		r(x - 66 * s, y + 67 * s, 132 * s * b.hp / b.maxHP, 6 * s, if b.shield > 0 then "45F9FF" else "91EA56")
 		if b.shield > 0 then
 			for j = 1, 50 do
 				r(
@@ -507,16 +597,12 @@ local function field()
 				r(u + radius * cos(k * 0.12566), v + radius * sin(k * 0.12566), 6, 5, white)
 			end
 		end
-		A.oval(u + 5 * s, v + 1 * s, 36 * s, 10 * s, ink, 5)
-		box(u - 26 * s, v - 41 * s, 52 * s, 44 * s, ink)
-		r(u - 21 * s, v - 36 * s, 42 * s, 36 * s, if o.frozen > 0 then "85E8FF" else "878197")
-		r(u - 9 * s, v - 35 * s, 18 * s, 34 * s, c)
-		box(u - 30 * s, v - 46 * s, 60 * s, 13 * s, ink)
-		r(u - 26 * s, v - 43 * s, 52 * s, 5 * s, if o.rank == 3 then gold else white)
-		A.weapon(o.card, u, v - 61 * s, 6 * s)
+		A.draw("base" .. o.rank, u, v, s * 2)
+		r(u - 7 * s, v - 28 * s, 15 * s, 21 * s, if o.frozen > 0 then "6DF3FF" else c)
 		for k = 1, o.rank do
-			r(u - 18 * s + (k - 1) * 13 * s, v - 15 * s, 10 * s, 7 * s, gold)
+			r(u - 4 * s, v - (6 + k * 6) * s, 9 * s, 4 * s, ink)
 		end
+		A.weapon(o.card, u, v - (54 + (if o.cd > d[6] - 0.12 then 5 else 0)) * s, (5.1 + o.rank * 0.55) * s)
 		r(u - 28 * s, v + 6 * s, 56 * s, 6 * s, ink)
 		r(u - 28 * s, v + 6 * s, 56 * s * o.shots / (d[7] - (p.dog == 8 and 1 or 0)), 6 * s, c)
 	end
@@ -533,21 +619,36 @@ local function field()
 		A.weapon(p.deck[g.build], g.cursorX, g.cursorY - 37 * s, 5 * s)
 	end
 	local boss, volley = nil, nil
-	for _, e in ipairs(b.units) do
+	local order = table.clone(b.units)
+	table.sort(order, function(l, rhs)
+		if (l[2] == 7) ~= (rhs[2] == 7) then return l[2] ~= 7 end
+		return l[4] < rhs[4]
+	end)
+	for _, e in ipairs(order) do
 		local i = e[2]
 		if i == 7 then
 			boss = e
 		elseif e[14] and e[10] > 0 then
 			volley = e[10]
 		end
+		local old = g.previous and g.previous[e[1]]
 		local u, v = xy(e[3], e[4])
+		if old then
+			local lag = math.clamp(1 - (time - g.received) / 0.115, 0, 1)
+			u += (old[3] - e[3]) * lag * s
+			v += (old[4] - e[4]) * lag * s
+		end
+		if i ~= 7 then
+			u += ((e[1] % 3) - 1) * 11 * s
+			v += (e[1] % 2 - 0.5) * 12 * s
+		end
 		local size = s * (if i == 7 then 7.6 elseif e[14] then 3.7 else 2.5)
 		if u < -90 or u > 1370 or v < 0 or v > 870 then continue end
-		A.enemy(i, u, v + sin(time * 8 + e[1]) * 2, size, math.max(1, math.ceil(b.n / 5)))
-		local high = v - size * 18
+		A.enemy(i, u, v + sin(time * 8 + e[1]) * 2, size, math.max(1, math.ceil(b.n / 5)), e[1], e[11])
+		local high = v - size * (if i == 2 then 12 elseif i == 5 or i > 6 then 27 else 22)
 		if i ~= 7 then
-			r(u - 23 * s, high, 46 * s, 7 * s, ink)
-			r(u - 21 * s, high + 1, 42 * s * e[5] / e[6], 4 * s, if e[7] > 0 then "61E6FF" else "92FE6F")
+			r(u - 19 * s, high, 38 * s, 6 * s, ink)
+			r(u - 17 * s, high + 1, 34 * s * e[5] / e[6], 4 * s, if e[7] > 0 then "61E6FF" else "92FE6F")
 			if e[14] then A.star(u, high - 12, 2, true) end
 		end
 		if e[8] or e[12] then t(u - 10, high - 25, 20, 25, if e[12] then "!" else "✦", 21, gold) end
@@ -588,9 +689,16 @@ end
 local function battle()
 	local boss, volley = field()
 	panel(17, 14, 344, 60)
-	t(30, 17, 177, 29, "Башня  " .. b.hp .. " / " .. b.maxHP, 18)
-	r(39, 51, 160, 9, ink)
-	r(39, 51, 160 * b.hp / b.maxHP, 9, if b.shield > 0 then "66EEFF" else "FE686B")
+	A.draw("dog" .. p.dog .. "s" .. p.scarf, 51, 43, 1.92)
+	t(76, 17, 143, 30, b.hp .. " / " .. b.maxHP, 19)
+	r(79, 51, 136, 9, ink)
+	r(
+		79,
+		51,
+		136 * b.hp / b.maxHP,
+		9,
+		if b.shield > 0 then "66EEFF" elseif b.hp > b.maxHP * 0.35 then "88DF53" else "FE686B"
+	)
 	A.coin(243, 42, 3)
 	t(260, 18, 85, 48, b.coins, 21, gold)
 	panel(371, 14, 523, 60)
@@ -650,40 +758,44 @@ local function battle()
 	button(909, 14, 70, 58, "×" .. b.speed, 3, "speed")
 	button(990, 14, 77, 58, "?", 3, "help")
 	button(1078, 14, 181, 58, "Пауза", 1, "pause")
+	local corner = if g.zoom > 0.67 and (1750 - g.x) * g.zoom < 1380 then 32 else 1058
+	g.miniX = corner
 	if g.zoom > 0.67 then
-		panel(1048, 89, 209, 117)
+		panel(corner - 10, 89, 209, 117)
+		if g.ground then g.image(g.ground, corner, 97, 188, 95) end
 		for j = 1, #g.path, 2 do
 			local q = g.path[j]
-			r(1058 + q.x * 0.098, 97 + q.y * 0.088, 5, 5, gold)
+			r(corner + q.x * 0.098, 97 + q.y * 0.088, 5, 5, gold)
 		end
 		for _, e in ipairs(b.units) do
-			r(1057 + e[3] * 0.098, 96 + e[4] * 0.088, 6, 6, "FF4444")
+			r(corner - 1 + e[3] * 0.098, 96 + e[4] * 0.088, 6, 6, "FF4444")
 		end
-		local x, y = 1058 + g.x * 0.098, 97 + g.y * 0.088
+		local x, y = corner + g.x * 0.098, 97 + g.y * 0.088
 		local w, h = 125 / g.zoom, 63 / g.zoom
 		r(x, y, w, 2, white)
 		r(x, y + h, w, 2, white)
 		r(x, y, 2, h, white)
 		r(x + w, y, 2, h, white)
-		hit(1048, 89, 209, 117, "mini")
+		hit(corner - 10, 89, 209, 117, "mini")
 	end
 	local top = if g.zoom > 0.67 then 215 else 90
-	button(1050, top, 60, 40, "−", 3, "zoom", -1)
-	button(1116, top, 76, 40, "Всё", 1, "resetcam", nil, nil, 16)
-	button(1198, top, 60, 40, "+", 3, "zoom", 1)
+	button(corner - 8, top, 60, 40, "−", 3, "zoom", -1)
+	button(corner + 58, top, 76, 40, "Всё", 1, "resetcam", nil, nil, 16)
+	button(corner + 140, top, 60, 40, "+", 3, "zoom", 1)
 	panel(17, 612, 1244, 93)
 	button(
 		29,
 		624,
 		130,
 		65,
-		if b.gas > 0 then math.ceil(b.gas) .. " с" else "ПУК [F]",
+		if b.gas > 0 then math.ceil(b.gas) .. " с" else "       Пук [F]",
 		if b.gas > 0 then 1 else 2,
 		"gas",
 		nil,
 		nil,
 		19
 	)
+	if b.gas <= 0 then A.draw("gas", 56, 656, 2.35) end
 	for j, i in ipairs(p.deck) do
 		card(167 + (j - 1) * 186, 619, i, 181, 79, j == g.build, "pick", j)
 	end
@@ -825,7 +937,7 @@ function V.draw(state, rect, text)
 	time = g.time
 	r = rect
 	t = text
-	A.bind(r)
+	A.bind(r, g.image, time)
 	panel = A.panel
 	box = A.box
 	g.buttons = {}
@@ -834,9 +946,16 @@ function V.draw(state, rect, text)
 	elseif g.screen == "map" then
 		map()
 	else
-		r(0, 0, 1280, 720, "1A334F")
-		for j = 0, 16 do
-			r(0, 40 * j, 1280, 40, "3883A8", 0.97 - 0.018 * j)
+		local bg = g.scene
+			and g.scene("region" .. g.region, function()
+				return Scene.map(g.region, points)
+			end)
+		if bg then
+			g.image(bg, 0, 0, 1280, 720)
+			r(0, 0, 1280, 720, "151332", 0.2)
+		else
+			backdrop(g.region)
+			r(0, 0, 1280, 720, "172347", 0.23)
 		end
 		if g.screen == 3 then
 			pets()

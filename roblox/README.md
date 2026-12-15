@@ -1,8 +1,14 @@
-# Мопс на страже · Roblox Edition 3.0.0
+# Мопс на страже · Roblox Edition 3.1.0
 
-[Скачать место для Roblox Studio](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v3.0.0/roblox/dist/MopsDefense.rbxl) · [Все файлы с исходниками](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v3.0.0/roblox/dist/MopsDefense-Roblox-3.0.0.zip)
+[Скачать место для Roblox Studio](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v3.1.0/roblox/dist/MopsDefense.rbxl) · [Все файлы с исходниками](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v3.1.0/roblox/dist/MopsDefense-Roblox-3.1.0.zip)
 
 Это самостоятельная 2D-игра на Luau. У каждого игрока своя кампания. Всё, включая пиксельную графику, уже находится внутри файла места. Для запуска не нужно устанавливать плагины или загружать изображения. Прогресс версии для Windows хранится отдельно.
+
+## Графика 3.1.0
+
+В сборку встроены пиксельные рисунки из нашей версии для ПК. По краям дороги растут деревья и цветы, рядом стоят домики и мельницы. У каждого региона своя палитра. Мини-карта при приближении к воротам переезжает влево.
+
+Для детализированного фона клиент использует Roblox `EditableImage`. Если Roblox ограничивает этот API или устройству не хватает памяти для текстур, игра автоматически переключается на упрощённый фон и отображает спрайты средствами интерфейса. В опубликованной игре доступность API зависит от настроек и разрешений Roblox. Прогресс 3.0.0 сохраняется при обновлении того же проекта Roblox. Новая отдельная игра использует своё хранилище.
 
 ## Как открыть и опубликовать
 
@@ -40,6 +46,8 @@
 
 Иллюстрации ниже построены по командам отрисовки Luau вне Roblox Studio. Отступы и шрифты в клиенте могут отличаться.
 
+![Бой с Клыком](preview/forest.png)
+![Крепость при приближении](preview/zoom.png)
 ![Карта первого региона](preview/map.png)
 ![Выбор мопса](preview/dog.png)
 ![Последний босс](preview/battle.png)
@@ -49,6 +57,7 @@
 - `src/shared/Book.luau` содержит каталог, цены, маршруты и правила размещения.
 - `src/server/Engine.luau` рассчитывает волны, атаки, покупки и награды. `Start.server.luau` управляет сессиями, обменом данными и сохранениями.
 - `src/client/Main.client.luau` обрабатывает ввод и обновляет интерфейс. `View.luau` и `Art.luau` отвечают за экраны и спрайты.
+- `Scene.luau` рисует фон, а `Pixels.luau` собирает текстуры из `Sprites.luau` и `Landmarks.luau`. Все данные включены в проект. Для повторного экспорта из версии для ПК запусти `node tools/sprites.js` в каталоге `roblox` полного репозитория. Экспорт использует `../index.html`, Playwright и Chromium.
 
 Для пересборки из этой папки используй Rojo 7.7.1. Команды тестов используют Luau CLI.
 
@@ -57,7 +66,9 @@ rojo build default.project.json -o dist/MopsDefense.rbxl
 rojo build default.project.json -o dist/MopsDefense.rbxlx
 luau tests/checks.luau
 luau tests/sim.luau
+luau tests/artcheck.luau
 luau tests/views.luau > views.txt
+luau tests/views.luau -a lite > lite.txt
 ```
 
-`checks` проверяет правила боя, покупки, загрузку профиля и расписание боссов. `sim` проходит кампанию с чистым профилем, меняет расстановку после поражений и проверяет баланс наград. `views` формирует список операций отрисовки экранов. Работа клиента Roblox, сети и облачного хранилища требует проверки в Roblox.
+`checks` проверяет правила боя, покупки, загрузку профиля и расписание боссов. `sim` проходит кампанию с чистым профилем, меняет расстановку после поражений и проверяет баланс наград. `views` формирует список операций отрисовки экранов. Для создания превью через Playwright и Chromium выполни `node tools/render.js views.txt preview`. Работа клиента Roblox, сети и облачного хранилища требует проверки в Roblox.
