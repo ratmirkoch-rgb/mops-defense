@@ -75,11 +75,17 @@ function makeSky() {
   skyLayer.width = W;
   skyLayer.height = H;
   const night = [5, 6, 9].includes(chapter);
+  const skyColor = "#" + B.zones[chapter + 1][6];
   const palette = night
     ? ["#122052", "#3c4d9c", "#bc80bb", "#ffa988"]
     : chapter === 8
       ? ["#622c6d", "#e16468", "#ffaf72", "#fff7a9"]
-      : ["#1653ac", "#4cbcf5", "#bdf2fa", "#ffd7a2"];
+      : [
+          blend(skyColor, "#073f98", 0.6),
+          blend(skyColor, "#9affff", 0.36),
+          "#fff1bf",
+          "#f4a486",
+        ];
   for (let i = 0; i < H; i++) {
     let y = i / H,
       t =
@@ -87,7 +93,7 @@ function makeSky() {
       j = y < 0.38 ? 0 : y < 0.69 ? 1 : 2;
     b(0, i, W, 1, blend(palette[j], palette[j + 1], t));
   }
-  const sx = W * 0.34,
+  const sx = W * 0.476,
     sy = H * 0.223;
   glow(sx, sy, 108, "#ffe9a2", 0.84);
   for (let i = 0; i < 9; i++) {
@@ -147,7 +153,7 @@ function makeSky() {
     }
   }
   c.globalAlpha = 1;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (W / H > 2 ? 4 : 0); i++) {
     let x = R(W),
       y = H * (0.31 + 0.07 * i) + R(33);
     c.globalAlpha = 0.7;
@@ -157,156 +163,315 @@ function makeSky() {
   c.globalAlpha = 1;
   stampSky = W + "-" + H + "-" + chapter;
 }
+// The two 5-level islands use the local coordinates of Scene.map in the Luau edition.
 const mapScale = () =>
-  H > W ? min(1.73, H / 770) : min(W / 720, (H - 92) / 310);
+  H > W ? min(1.85, (H - 130) / 552) : min(W / 720, (H - 100) / 305);
+const zoneArt = new Map();
+function mapColor(key, hex) {
+  if (!chapter) return hex;
+  const a = B.zones[chapter + 1].map((x) => "#" + x);
+  if (key === "isle") {
+    const stones = ["482A38", "714339", "995436", "C37A47", "E29F55"];
+    const j = stones.indexOf(hex);
+    if (j >= 0)
+      return (
+        j < 3
+          ? blend("#261A37", a[8], (j + 1) * 0.29)
+          : blend(a[8], "#FFEDAE", (j - 2) * 0.29)
+      ).slice(1);
+    const colors = {
+      457236: a[5],
+      "85BC38": a[2],
+      ACCF46: blend(a[2], a[3], 0.42),
+      D5EA62: blend(a[2], a[3], 0.78),
+      FFEC76: "#FFE69D",
+    };
+    if (colors[hex]) return colors[hex].slice(1);
+  }
+  if (key.startsWith("oak")) {
+    const [r, g, b] = hex.match(/../g).map((k) => parseInt(k, 16));
+    if (g > r && g > b)
+      return (
+        g < 146
+          ? blend(a[5], a[4], clamp((g - 58) / 99, 0, 0.9))
+          : blend(a[4], a[3], clamp((g - 146) / 92, 0, 1))
+      ).slice(1);
+  }
+  return hex;
+}
+function mapTile(key) {
+  if (zoneArt.has(key)) return zoneArt.get(key);
+  const [w, h, ox, oy, colors, data] = mapSprites[key];
+  const tile = layer();
+  tile.width = w;
+  tile.height = h;
+  const ctx = tile.getContext("2d"),
+    img = ctx.createImageData(w, h);
+  const palette = colors.map((v) =>
+    (mapColor(key, v.slice(0, 6)) + v.slice(6))
+      .match(/../g)
+      .map((s) => parseInt(s, 16)),
+  );
+  for (let i = 0; i < data.length; i++) {
+    const id = data.charCodeAt(i) - 33;
+    img.data.set(palette[id >= 60 ? id - 1 : id], 4 * i);
+  }
+  ctx.putImageData(img, 0, 0);
+  zoneArt.set(key, tile);
+  return tile;
+}
+function stampMap(key, x, y, s) {
+  const [w, h, ox, oy] = mapSprites[key];
+  c.drawImage(
+    mapTile(key),
+    round(x - ox * s),
+    round(y - oy * s),
+    round(w * s),
+    round(h * s),
+  );
+}
+function trail(x, y, u, v, f) {
+  for (const [r, k] of [
+    [9, "#99512F"],
+    [8, "#E6A253"],
+    [7, "#FFDF83"],
+  ]) {
+    for (let i = 0; i <= 100; i++) {
+      const t = i / 100;
+      el(
+        x + (u - x) * t + sin(t * Math.PI) * 6 * f,
+        y + (v - y) * (0.5 - 0.5 * cos(t * Math.PI)),
+        round(r * f),
+        round((r - 2) * f),
+        k,
+      );
+    }
+  }
+}
+function crossing(x, y, u, v, f) {
+  const vertical = H > W,
+    span = hypot(u - x, v - y),
+    count = Math.ceil(span / 1.3);
+  let last;
+  for (let j = 0; j <= count; j++) {
+    const t = j / count,
+      sag = sin(Math.PI * t) * f;
+    const a = round(x + (u - x) * t + (vertical ? 30 : 0) * sag),
+      d = round(y + (v - y) * t + (vertical ? 0 : 21) * sag);
+    const board = floor((j * span) / count / (3 * f));
+    const color = ["#ffd083", "#b35c34", "#ec9551", "#743732"][board % 4];
+    const plank = (o, p, w, h, k) =>
+      vertical ? b(a + p, d + o, h, w, k) : b(a + o, d + p, w, h, k);
+    plank(-1, -7 * f, 3, 16 * f, "#442238");
+    plank(-1, -5 * f, 3, 12 * f, color);
+    if (last)
+      for (let edge of [-13, -1]) {
+        const dx = vertical ? edge * f : 0,
+          dy = vertical ? 0 : edge * f;
+        line(last[0] + dx, last[1] + dy, a + dx, d + dy, "#54283d", 2);
+      }
+    if (j % round(17 * f) === 0) {
+      plank(0, -15 * f, 3, 24 * f, "#502431");
+      plank(1, -14 * f, 1, 21 * f, "#e39052");
+    }
+    last = [a, d];
+  }
+}
 function makeAtlas() {
-  let prev = c;
-  seed = 12450 + chapter * 577;
-  if (stampSky !== W + "-" + H + "-" + chapter) makeSky();
+  const prev = c,
+    f = mapScale(),
+    vertical = H > W;
+  const key = W + "-" + H + "-" + chapter;
+  if (stampSky !== key) {
+    seed = 12450 + chapter * 577;
+    makeSky();
+  }
+  seed = 711 + 3 * (chapter + 1);
+  zoneArt.clear();
   land.width = W;
   land.height = H;
   c = land.getContext("2d");
   c.imageSmoothingEnabled = false;
-  const f = mapScale(),
-    y = H * 0.49;
-  const sizes = [
-    [108, 79, 72],
-    [103, 81, 78],
-    [111, 81, 68],
+  const west = [
+    [
+      [-110, 33],
+      [-45, 52],
+      [21, 20],
+      [-39, -32],
+      [72, -17],
+    ],
+    [
+      [-105, -16],
+      [-82, 42],
+      [-27, -16],
+      [15, 46],
+      [100, 5],
+    ],
+    [
+      [-114, 21],
+      [-49, -30],
+      [-22, 32],
+      [55, 43],
+      [99, -11],
+    ],
+    [
+      [-105, -25],
+      [-28, -36],
+      [-64, 39],
+      [14, 42],
+      [86, 14],
+    ],
+    [
+      [-12, 47],
+      [-96, 24],
+      [-83, -31],
+      [-14, -12],
+      [78, 5],
+    ],
   ];
-  islands = [0.171, 0.5, 0.832].map((u, j) => ({
-    x: round(u * W),
-    y: round(y + [6, -11, 0][j] * f),
-    w: round(sizes[j][0] * f),
-    h: round(sizes[j][1] * f),
-    id: (j + [0, 0, 1, 0, 2, 0, 2, 1, 2, 2][chapter]) % 3,
-    depth: round(sizes[j][2] * f),
-  }));
-  if (H > W)
-    islands.forEach((a, j) => {
-      a.x = round([0.31, 0.68, 0.31][j] * W);
-      a.y = round([0.775, 0.48, 0.192][j] * H);
-    });
+  const east = [
+    [
+      [-80, 35],
+      [2, 60],
+      [87, 34],
+      [25, -19],
+      [-58, -28],
+    ],
+    [
+      [-100, 3],
+      [-41, -33],
+      [9, 31],
+      [98, 19],
+      [31, -19],
+    ],
+    [
+      [-101, 12],
+      [-31, 47],
+      [-41, -21],
+      [29, -29],
+      [80, 35],
+    ],
+    [
+      [-95, -21],
+      [-62, 48],
+      [26, 45],
+      [92, 7],
+      [-9, -16],
+    ],
+    [
+      [-95, -18],
+      [-38, 7],
+      [39, -23],
+      [95, 33],
+      [15, 54],
+    ],
+  ];
   const coords = [
+    west[chapter % 5],
+    east[(chapter + floor(chapter / 5) * 2) % 5],
+  ];
+  const trees = [
     [
-      [-54, 39],
-      [16, 18],
-      [-34, -29],
-      [66, -50],
+      [-137, -3],
+      [-93, -40],
+      [-58, -47],
+      [-60, 64],
+      [48, 62],
+      [87, 34],
+      [102, 27],
     ],
     [
-      [-60, -34],
-      [30, -12],
-      [-19, 37],
-    ],
-    [
-      [-65, 29],
-      [11, 5],
-      [-35, -36],
+      [-110, -17],
+      [-71, 37],
+      [-37, -40],
+      [-1, 46],
+      [9, -66],
+      [62, 49],
+      [117, 0],
+      [134, 6],
     ],
   ];
-  if (H > W) {
-    coords[1] = [
-      [-34, 34],
-      [39, 2],
-      [-59, -32],
-    ];
-    coords[2] = [
-      [62, 37],
-      [-42, 7],
-      [-4, -41],
-    ];
-  }
-  nodes = [];
-  for (let [j, a] of islands.entries()) {
-    const { x, y, w, h, id, depth } = a;
-    isle(x, y, w, h, id, depth);
-    for (let [u, v] of coords[j])
-      nodes.push([round(x + u * f), round(y + v * f)]);
-  }
-  for (let i = 1; i < 10; i++) {
-    const [x, y] = nodes[i - 1],
-      [u, v] = nodes[i];
-    if (i === 4 || i === 7) {
-      if (H > W) {
-        const end = i === 7 ? nodes[7] : nodes[4];
-        let prev = [x, y];
-        for (let j = 1; j <= 100; j++) {
-          const t = j / 100,
-            a = x + (end[0] - x) * t + 23 * sin(t * Math.PI),
-            d = y + (end[1] - y) * t;
-          for (let s of [-1, 1])
-            line(prev[0] + s * 6, prev[1], a + s * 6, d, "#40273c", 2);
-          b(a - 5, d, 12, 6, "#603140");
-          b(a - 5, d, 12, 4, j % 2 ? "#dc8441" : "#ffb469");
-          if (j % 6 === 0) for (let s of [-1, 1]) b(a + s * 6, d, 3, 5, ink);
-          prev = [a, d];
-        }
-      } else bridge(x, y, u, v);
-      continue;
+  // Give each coast a distinct profile. All map anchors follow the same projection.
+  islands = [0, 1].map((j) => {
+    const x = vertical
+      ? W * (j ? 0.61 : 0.39)
+      : W / 2 + (j ? 1 : -1) * min(183 * f + (W - 720 * f) * 0.16, W * 0.255);
+    const y = vertical ? H * (j ? 0.275 : 0.69) : H * 0.43 + (j ? -9 : 9) * f;
+    const phase = chapter * 2.4 + j * 4.2;
+    function offset(u) {
+      return chapter
+        ? round(7 * sin(phase + u * 0.029) + 4 * cos(phase * 2 + u * 0.068))
+        : 0;
     }
-    for (let [r, k] of [
-      [9, "#84453b"],
-      [8, "#c78145"],
-      [7, "#efaf5a"],
-      [5, "#ffdf8e"],
-    ]) {
-      for (let n = 0; n <= 100; n++) {
-        const t = n / 100,
-          a = x + (u - x) * t + sin(t * 3.14) * (-10 + 20 * (i % 2)),
-          d = y + (v - y) * (0.5 - 0.5 * cos(t * 3.14));
-        el(a, d, round(r * f), max(1, round((r - 2) * f)), k);
-        if (r === 5 && n % 8 === 0) b(a - 2, d + 1, 3, 1, "#f6b34d");
+    function point(u, v) {
+      return [round(x + u * f), round(y + (v + offset(u)) * f)];
+    }
+    const tile = mapTile("isle");
+    if (!chapter) stampMap("isle", x, y, f);
+    else
+      for (let i = 0; i < 317; i++) {
+        const u = i - 158,
+          [l, t] = point(u, -82),
+          [r] = point(u + 1, -82);
+        // Vary the hanging cliffs separately from the path above them.
+        const split = round(142 * f),
+          depth = round(
+            (78 +
+              10 * sin(phase * 0.8 + u * 0.065) +
+              6 * cos(u * 0.11 + phase)) *
+              f,
+          );
+        c.drawImage(tile, i, 0, 1, 142, l, t, r - l, split);
+        c.drawImage(tile, i, 142, 1, 88, l, t + split, r - l, depth);
+      }
+    return { point, x, y, fall: point(j ? 35 : -43, j ? 63 : 65) };
+  });
+  nodes = [];
+  for (const [j, a] of islands.entries()) {
+    for (const [i, [u, v]] of coords[j].entries()) {
+      const shift = chapter ? round(5 * sin(chapter * 4 + i * 1.8 + j)) : 0;
+      nodes.push(
+        a.point(
+          u + shift,
+          v + (chapter ? round(3 * cos(i * 3 + chapter + j)) : 0),
+        ),
+      );
+    }
+  }
+  for (let i = 1; i < 10; i++)
+    (i === 5 ? crossing : trail)(...nodes[i - 1], ...nodes[i], f);
+  const underArt = (x, y, r) =>
+    nodes.some(([u, v]) => hypot(x - u, y - v) < r * f);
+  for (const [j, a] of islands.entries()) {
+    for (let [i, [u, v]] of trees[j].entries()) {
+      if (chapter) {
+        u += R(17) - 8;
+        v += R(11) - 5;
+      }
+      const [x, y] = a.point(u, v);
+      if (underArt(x, y - 8, 25)) continue;
+      const scale = f * (0.51 + R(24) * 0.01);
+      if (chapter && i % 3 === 1) habitat(x, y, scale * 1.4, chapter);
+      else {
+        el(x + 3, y, round(12 * f), round(4 * f), "#261d3859");
+        stampMap(
+          chapter === 2 || chapter === 6 ? "pine" : "oak" + ((i % 3) + 1),
+          x,
+          y,
+          scale,
+        );
       }
     }
   }
-  const plants = [
-    [
-      [-85, -6, 1.12],
-      [-66, -18, 0.83],
-      [-10, 57, 0.8],
-      [45, 52, 1.3],
-      [75, 11, 0.8],
-      [87, 15, 1.04],
-      [-33, -69, 0.82],
-    ],
-    [
-      [0, -46, 1.1],
-      [-76, 4, 1.18],
-      [-59, 13, 0.83],
-      [62, -33, 1.25],
-      [79, -12, 0.82],
-      [28, 52, 1.2],
-      [42, 43, 0.79],
-    ],
-    [
-      [-82, -16, 0.83],
-      [-65, -33, 1.21],
-      [-7, 56, 1.17],
-      [44, 43, 0.83],
-      [78, 22, 1.21],
-      [93, 12, 0.81],
-      [23, -58, 0.78],
-    ],
-  ];
-  for (let [j, a] of islands.entries()) {
-    for (let [dx, dy, s] of plants[j]) {
-      const x = a.x + dx * f,
-        y = a.y + dy * f;
-      el(x + 3, y + 1, round(13 * s * f), round(4 * s * f), "#36245347");
-      (a.id === 1 ? pine : oak)(x, y, s * f, a.id);
-    }
-    if (j === 0) mill(a.x + 31 * f, a.y - 19 * f, 0.92 * f, false);
-    else
-      citadel(
-        a.x + (j === 1 ? -7 : 59) * f,
-        a.y - (j === 1 ? 56 : 17) * f,
-        (j === 1 ? 0.78 : 1.14) * f,
-        a.id,
-      );
-  }
+  stampMap("mill", ...islands[0].point(27, -30), f * 0.9);
+  stampMap("keep", ...islands[1].point(94, -28), f * 0.83);
   flies = Array.from({ length: 112 }, () => [R(W), R(H), R(8)]);
   c = prev;
+}
+function chooseChapter(index) {
+  chapter = (index + 10) % 10;
+  level = clamp(profile.level, chapter * 10 + 1, chapter * 10 + 10);
+  makeAtlas();
 }
 function scenery() {
   c.drawImage(skyLayer, 0, 0);
@@ -328,13 +493,12 @@ function scenery() {
     }
   }
   c.drawImage(land, 0, 0);
-  let a = islands[0];
-  mill(a.x + 31 * f, a.y - 19 * f, 0.92 * f, true);
-  for (let [j, z] of islands.entries()) {
-    icon(z.x + [-15, 26, -44][j] * f, z.y + z.h - 6 * f, f, () =>
-      waterfall(0, 0, 51 + j * 6),
-    );
-  }
+  stampMap(
+    "rotor" + (floor(clock * 11) % 12),
+    ...islands[0].point(27, -52),
+    f * 0.95,
+  );
+  for (const a of islands) icon(...a.fall, f, () => waterfall(0, 0, 49));
   if (profile.quality >= 2)
     for (let j = 0; j < 10; j++) {
       let x = ((j * 149 + globalTime * 6) % (W + 210)) - 167;
@@ -342,7 +506,7 @@ function scenery() {
       c.drawImage(
         clouds[6 + (j % 3)],
         round(x),
-        round(H * (H > W ? 0.908 : 0.759) + sin(j * 3) * 15),
+        round(H * (H > W ? 0.908 : 0.79) + sin(j * 3) * 15),
       );
     }
   c.globalAlpha = 1;
@@ -387,16 +551,52 @@ function medal(i) {
     colors.forEach((v, j) => el(0, 5 - j * 2, 18 - j, 14 - j, v));
     b(-7, -10, 14, 2, free ? "#ff9845" : "#ffffff37");
     if (!free) icon(14, 6, 0.84, () => lock(0, 0));
-    if (boss && !on) costume(0, -15, 1, 2);
+
     if (stars || on)
       for (let j = 0; j < 3; j++)
         star((j - 1) * 10, 16 - abs(j - 1) * 2, 1, stars > j);
   });
   label(n, x, y - 2, n === 100 ? 11 : 13, hot ? gold : cream);
+  if (boss) {
+    rect(x + 12, y - 25, 32, 15, "#922448");
+    label("БОСС", x + 28, y - 18, 8, gold);
+  }
   if (on) {
-    const h = y - 43 + sin(clock * 3) * 2;
-    for (let j = 0; j < 7; j++) b(x - 6 + j, h + 16 + j, 13 - 2 * j, 1, gold);
-    puppy(x, h, 0.95);
+    const [dx, dy] = [
+      [0, -44],
+      [-22, -44],
+      [22, -44],
+      [0, 48],
+      [-28, 48],
+      [28, 48],
+      [-51, -20],
+      [51, -20],
+      [-51, 18],
+      [51, 18],
+    ].find(
+      ([dx, dy]) =>
+        x + dx > 23 &&
+        x + dx < W - 23 &&
+        y + dy > 74 &&
+        y + dy < H - 107 &&
+        nodes.every(
+          ([u, v], idx) =>
+            (idx === i || abs(u - x - dx) > 42 || abs(v - y - dy) > 40) &&
+            (idx % 5 !== 4 ||
+              abs(u + 28 - x - dx) > 35 ||
+              abs(v - 18 - y - dy) > 24),
+        ),
+    ) || [0, -44];
+    const h = y + dy + sin(clock * 3) * 2;
+    for (let j = 0; j < 7; j++)
+      el(
+        x + dx * (0.5 - j * 0.023),
+        y + dy * (0.5 - j * 0.023),
+        round((6 - j) * 0.59),
+        1,
+        gold,
+      );
+    puppy(x + dx, h, 0.95);
   }
 }
 function campaign() {
@@ -415,14 +615,22 @@ function campaign() {
       28,
       26,
       d === 1 ? "›" : "‹",
-      () => {
-        chapter = (chapter + d + 10) % 10;
-        level = clamp(profile.level, chapter * 10 + 1, chapter * 10 + 10);
-        makeAtlas();
-      },
+      () => chooseChapter(chapter + d),
       5,
       17,
     );
+  for (let j = 0; j < 10; j++) {
+    uiButton(
+      W / 2 - 149 + j * 30,
+      H - 94,
+      27,
+      25,
+      String(j + 1),
+      () => chooseChapter(j),
+      j === chapter ? 3 : j <= zone(profile.level) ? 5 : 0,
+      10,
+    );
+  }
   const y = H - 61;
   panel(10, y, W - 20, 51);
   const gap = min(112, floor((W - 342) / 4));

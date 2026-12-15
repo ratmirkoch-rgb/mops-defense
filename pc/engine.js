@@ -168,9 +168,9 @@ class Battle {
     this.speech = key;
     this.chat = 3;
   }
-  effect(kind, x, y, u = 0, v = 0, col = "#fff4c5", life = 0.28) {
+  effect(kind, x, y, u = 0, v = 0, col = "#fff4c5", life = 0.28, delay = 0) {
     if (this.fx.length < 150)
-      this.fx.push({ kind, x, y, u, v, col, life, t: 0 });
+      this.fx.push({ kind, x, y, u, v, col, life, t: -delay });
   }
   spawn(i, s = 0, child = false) {
     let n = this.n,
@@ -326,8 +326,17 @@ class Battle {
     }
     return true;
   }
-  hurt(e, d, pierce = false) {
+  hurt(e, d, pierce = false, periodic = false) {
     if (e.hp <= 0) return;
+    if (!periodic && d > 0) {
+      const contact =
+        !pierce && e.armor > 0
+          ? "shield"
+          : e.i === 7 || e.i === 6 || e.i === 14
+            ? "heavy"
+            : "impact";
+      this.onSound?.(contact, e.i, e.x, this.flightTime || 0);
+    }
     if (e.weak > 0) d *= 1.55;
     if (!pierce && e.armor > 0) {
       let stop = Math.min(d, e.armor);
@@ -336,8 +345,9 @@ class Battle {
     }
     e.hp -= d;
     if (e.hp <= 0) {
+      this.onDefeat?.(e);
       if (!e.child) this.coins += e.i === 7 ? 12 : e.life > 450 ? 5 : 3;
-      this.effect("pop", e.x, e.y, 0, 0, "#ffe47d");
+      this.effect("pop", e.x, e.y, 0, 0, "#ffe47d", 0.28, this.flightTime);
       if (e.i === 13 && !e.child) {
         this.spawn(2, e.s, true);
         this.spawn(2, Math.max(0, e.s - 26), true);
@@ -425,7 +435,7 @@ class Battle {
     for (let k of ["slow", "stun", "weak", "fear", "cd", "melee"]) e[k] -= dt;
     if (e.burn > 0) {
       e.burn -= dt;
-      this.hurt(e, e.dot * dt * (this.p.dog === 2 ? 1.35 : 1));
+      this.hurt(e, e.dot * dt * (this.p.dog === 2 ? 1.35 : 1), false, true);
       if (e.hp <= 0) return;
     } else e.dot = 0;
     let i = e.i;
@@ -534,6 +544,7 @@ class Battle {
       t.shots = 0;
       this.effect("surge", t.x, t.y - 74, i, 0, col, 0.83);
     }
+    this.onSound?.("shot", i, t.x);
     this.effect("shot", t.x, t.y - 42, e.x, e.y - 10, col, 0.2);
     if ([4, 13, 18].includes(i)) {
       for (
@@ -674,10 +685,12 @@ class Battle {
       );
       if (e) {
         this.attack = 0.7 / (1 + 0.08 * rank);
+        this.onSound?.("shot", 1, 1750);
         this.hurt(e, 16 + rank * 10);
         this.effect("shot", 1750, 450, e.x, e.y, "#ffe077");
       }
     }
+    this.flightTime = 0;
     for (let i of this.p.mods) {
       if ((this.mods[i] -= dt) > 0) continue;
       let a = B.talents[i],
@@ -686,6 +699,7 @@ class Battle {
         if (q.hp <= 0 || this.len - q.s > a[5]) continue;
         if (!first) {
           first = q;
+          this.onSound?.("shot", [0, 1, 8, 7, 2, 1, 10, 2, 8][i], 1695);
           this.mods[i] = a[7];
           this.effect(
             "bolt",
@@ -758,6 +772,7 @@ class Battle {
       if (this.over) return;
     }
     this.units.sort((a, b) => b.s - a.s);
+    this.flightTime = 0.15;
     for (let t of this.towers) {
       t.cd -= dt;
       t.frozen -= dt;
@@ -766,6 +781,7 @@ class Battle {
       if (t.cd <= 0 && t.frozen <= 0) this.shoot(t);
     }
     this.defend(dt);
+    this.flightTime = 0;
     this.units = this.units.filter((q) => q.hp > 0);
     if (!this.units.length && !this.queue.length) {
       this.running = false;

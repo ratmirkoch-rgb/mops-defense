@@ -152,6 +152,10 @@ function start(n) {
   stage = [1, 3, 5, 4, 9, 2, 11, 7, 10, 12][region];
   keep = profile.rank + 1;
   game = new Battle(n, profile).prepare();
+  nextSound.clear();
+  game.onSound = battleSound;
+  game.onDefeat = fall;
+  game.fallen = [];
   camera.x = camera.y = stepAcc = 0;
   camera.z = 1;
   terrain();
@@ -185,6 +189,7 @@ function lightning(x, y, u, v, k) {
 }
 function effects() {
   for (let f of game.fx) {
+    if (f.t < 0) continue;
     let a = clamp(f.t / f.life, 0, 1),
       x = X(f.x),
       y = Y(f.y),
@@ -254,6 +259,79 @@ function bar(x, y, w, frac, col) {
   b(x + 1, y + 1, round((w - 2) * clamp(frac, 0, 1)), 3, col);
   b(x + 1, y + 1, round((w - 2) * clamp(frac, 0, 1)), 1, "#ffffff48");
 }
+function paintUnit(e) {
+  const j = e.i === 14 ? 3 : e.i === 15 ? 0 : e.i - 1;
+  enemyArt({ ...e, x: 0, y: 0, i: j, rage: e.phase === 2 });
+  if (e.i === 14) {
+    b(-13, -33, 27, 8, ink);
+    b(-12, -32, 25, 6, "#f58a22");
+    b(-10, -31, 20, 2, gold);
+    line(5, -6, 18, -30, "#773021", 3);
+    rect(11, -30, 15, 11, "#9cb7da");
+    b(13, -29, 11, 2, cream);
+  }
+  if (e.i === 15) {
+    el(0, -24, 10, 5, "#771c97");
+    b(-7, -29, 14, 4, "#f16ffd");
+    line(-11, -4, -11, -23, gold, 2);
+    el(-11, -22, 4, 4, "#ff76ea");
+    b(-12, -24, 2, 3, cream);
+  }
+  if (e.elite) costume(0, -27, 1, 2);
+  if (e.burn > 0) extraWeapon(7, 7, -12);
+  if (e.slow > 0) el(0, 0, 10, 2, "#73f6ff");
+}
+// Freeze the final sprite once. Resting bodies have no AI, health bar or collision.
+function fall(e) {
+  const boss = e.i === 7,
+    side = e.id % 2 ? 1 : -1;
+  const image = layer(),
+    sz = boss ? 196 : 88;
+  image.width = image.height = sz;
+  const prev = c;
+  c = image.getContext("2d");
+  c.imageSmoothingEnabled = false;
+  c.translate(sz / 2, sz - 8);
+  paintUnit({ ...e, fear: 0, slow: 0, burn: 0 });
+  c = prev;
+  const life = boss ? 6 : 4.2;
+  if (game.fallen.length >= 36) game.fallen.shift();
+  game.fallen.push({
+    image,
+    side,
+    x: e.x,
+    y: e.y,
+    boss,
+    elite: e.elite,
+    life,
+    t: -(game.flightTime || 0),
+  });
+}
+function drawFallen(z) {
+  for (const body of game.fallen) {
+    const x = X(body.x),
+      y = Y(body.y),
+      k = body.boss ? 2.15 : 1;
+    if (x < -90 * z || x > W + 90 * z || y < -80 * z || y > H + 80 * z)
+      continue;
+    const t = clamp(body.t / (body.boss ? 0.54 : 0.32), 0, 1);
+    const rotation = t * t * (3 - 2 * t);
+    const alpha = min(1, body.life - body.t) * (0.95 - 0.28 * t);
+    const lean = body.side;
+    icon(x, y, z, () => {
+      c.globalAlpha = alpha;
+      el(lean * 6 * t * k, 2, round(12 * k), 4, "#28143370");
+      c.translate(-lean * k * t * 4, -sin(t * Math.PI) * 7 * k);
+      c.scale(1, 1 - 0.4 * t);
+      c.rotate(lean * rotation * Math.PI * 0.5);
+      const s = (body.boss ? 0.74 : body.elite ? 0.95 : 0.74) * (1 - 0.2 * t);
+      c.scale(s, s);
+      const size = body.image.width;
+      c.drawImage(body.image, -size / 2, 8 - size);
+    });
+  }
+}
+
 function enemyUnit(e, z) {
   let a = clamp(stepAcc / 0.05, 0, 1),
     u = e.x + (e.ox === undefined ? 0 : (e.ox - e.x) * (1 - a)),
@@ -262,7 +340,7 @@ function enemyUnit(e, z) {
   let x = X(u) + (boss ? 0 : ((e.id % 3) - 1) * 4 * z),
     y = Y(v) + (boss ? 0 : ((e.id % 2) - 0.5) * 5 * z);
   if (x < -90 * z || x > W + 90 * z || y < 0 || y > H + 100 * z) return;
-  const j = e.i === 14 ? 3 : e.i === 15 ? 0 : e.i - 1;
+
   if (boss) {
     const col = e.cast > 0 ? "#ff4124" : "#" + B.zones[region + 1][3];
     glow(x, y - 22 * z, 46 * z, col, 0.56);
@@ -277,25 +355,7 @@ function enemyUnit(e, z) {
       }
   }
   icon(x, y, (boss ? 0.79 : e.elite ? 0.95 : 0.74) * z, () => {
-    enemyArt({ ...e, x: 0, y: 0, i: j, rage: e.phase === 2 });
-    if (e.i === 14) {
-      b(-13, -33, 27, 8, ink);
-      b(-12, -32, 25, 6, "#f58a22");
-      b(-10, -31, 20, 2, gold);
-      line(5, -6, 18, -30, "#773021", 3);
-      rect(11, -30, 15, 11, "#9cb7da");
-      b(13, -29, 11, 2, cream);
-    }
-    if (e.i === 15) {
-      el(0, -24, 10, 5, "#771c97");
-      b(-7, -29, 14, 4, "#f16ffd");
-      line(-11, -4, -11, -23, gold, 2);
-      el(-11, -22, 4, 4, "#ff76ea");
-      b(-12, -24, 2, 3, cream);
-    }
-    if (e.elite) costume(0, -27, 1, 2);
-    if (e.burn > 0) extraWeapon(7, 7, -12);
-    if (e.slow > 0) el(0, 0, 10, 2, "#73f6ff");
+    paintUnit(e);
   });
   if (!boss && game.running) {
     let h = y - z * (e.i >= 14 || e.elite ? 34 : 24);
@@ -395,6 +455,7 @@ function field() {
     }
     c.globalAlpha = 1;
   }
+  drawFallen(z);
   if (focus && !game.towers.includes(focus)) focus = null;
   if (focus) drawCircle(focus.x, focus.y, game.range(focus), true);
   if (selected && mouse[1] > 51 && mouse[1] < H - 61) {
@@ -955,6 +1016,9 @@ function update(dt) {
       camera.y + (dt * dy * 690) / camera.z,
     );
   }
+  for (const body of game.fallen)
+    body.t += dt * (game.running ? game.speed : 1);
+  game.fallen = game.fallen.filter((body) => body.t < body.life);
   if (!game.running) {
     game.chat -= dt;
     for (let f of game.fx) f.t += dt;
@@ -963,12 +1027,10 @@ function update(dt) {
   }
   stepAcc += dt * game.speed;
   while (stepAcc >= 0.05 && game.running) {
-    let hp = game.hp,
-      coins = game.coins;
+    const hp = game.hp;
     game.step();
     stepAcc -= 0.05;
     if (game.hp < hp) tone(116, 0.15, 0.044, 46);
-    else if (game.coins > coins) tone(645, 0.07, 0.012, 972, "sine");
   }
   if (game.over) {
     mode = "end";

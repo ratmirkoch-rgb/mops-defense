@@ -36,7 +36,7 @@ func main() {
 	}
 	w := webview.NewWithOptions(webview.WebViewOptions{
 		DataPath: filepath.Join(dir, "WebView2"), AutoFocus: true,
-		WindowOptions: webview.WindowOptions{Title: "Мопс на страже 4.0.0", Center: true, Width: 1152, Height: 648, IconId: 1},
+		WindowOptions: webview.WindowOptions{Title: "Мопс на страже 4.1.0", Center: true, Width: 1152, Height: 648, IconId: 1},
 	})
 	if w == nil {
 		message("Не удалось открыть игру. Проверьте установку Microsoft Edge WebView2 Runtime.")
