@@ -1,0 +1,994 @@
+const relics = [
+  "...#.../..###../g..g..g/.ggggg./..wgw../...g.../..ggg..",
+  ".....gg/....gwg/...gs../..gs.../.ggggg./.s...s./gg...gg",
+  "...w.../..wgg../.wgggg./.ggggg./..ggg../.ssgss./..sss..",
+  "...g.../..gg.../.ggggg./...gg../..gg.../..g..../.g.....",
+  "..sss../...w.../..swg../.swwgg./.ggggg./.sgggs./..sss..",
+  ".....gg/....gsg/...gs../..gs.../.gsg.../gss..../ss.....",
+  ".ggggg./g....gg/..gggg./.gg..../..ggg../...gg../...g...",
+  "...g.../.g.gg../.gggg.g/gggwggg/ggwwwgg/.gwwgg./..ggg..",
+  "...g.../..gwg../.gwwgg./ggwgggg/.ggggg./..ggg../...g...",
+  ".....gg/...ggg./..gggg./.ggwg../gwwgg../gwgg.../.gg....",
+  ".s...s./s.ggg.s/.gwggg./.gggsg./.ggsgg./s.ggg.s/.s...s.",
+  "..sss../.sgggs./sgwwggs/sgggsss/.sggs../..s.sgs/.ss.sss",
+  "..ggg../.gwwwg./.sssss./ggsgsgg/gggsggg/.sssss./..ggg..",
+  "....ggs/...ggws/..ggs../.ggs.../.ggs.../..ggs../...gggs",
+  "...w.../..ggg../.gwggg./.gwggg./sgggggs/sssssss/...g...",
+  ".s...s./s.ggg.s/.sgggs./ssgwgss/.sgggs./s.ggg.s/s.....s",
+  "...g.../.wgggg./..sws../g..g..g/.ggwg../ssgggss/.sssss.",
+  "...wgg./..wgg../.wggggg/..ssgg./...gg../..gg.../.g.....",
+  "...w.../g.ggg../g.ggg.g/ggggg.g/..ggggg/..ggg../..sss..",
+  "..sss../.s.g.s./.sgggs./.sgwgs./.sgggs./.sssss./...s...",
+  "g..w..g/g.ggg.g/gggwggg/.ggggg./..sgs../.ggggg./.g.s.g.",
+  "..ggg../.gwggs./gwgggss/.gwggs./.sgggs./..sgs../...s...",
+  "g..g..g/.sgggs./.gwwwg./ggwwwgg/.gwwwg./.sgggs./g..g..g",
+  "......./..ggg.s/.gwggss/.ggssg./.ssggg./s.ggg../.......",
+  ".ggggg./g....sg/..gggs./.g..sg./...gg../..gg.../.g.....",
+  ".....wg/....wgg/...wgg./.gggg.g/gwwgg../gwggg../.ggg...",
+  "..ggg../.gssgg./gs..ssg/gs.g.sg/gs..ssg/.ggssg./..ggg..",
+  "ggggggg/.swwws./..sws../...g.../..sgs../.sgggs./ggggggg",
+  ".g...g./..gwg../.ggwgg./gwwwwwg/.ggwgg./..gwg../.g...g.",
+  "..gggg./.ggss../ggss.../ggs...w/ggss.../.ggss../..gggg.",
+];
+const camera = { x: 0, y: 0, z: 1 },
+  keys = new Set();
+let drag,
+  mark = 0;
+const sx = () => (W / 1920) * camera.z,
+  sy = () => (H / 1080) * camera.z,
+  X = (x) => round((x - camera.x) * sx()),
+  Y = (y) => round((y - camera.y) * sy()),
+  wx = (x) => round(x / sx() + camera.x),
+  wy = (y) => round(y / sy() + camera.y);
+function pan(x, y) {
+  camera.x = clamp(x, 0, 1920 - 1920 / camera.z);
+  camera.y = clamp(y, 0, 1080 - 1080 / camera.z);
+}
+function zoom(z, x = W / 2, y = H / 2) {
+  let u = wx(x),
+    v = wy(y);
+  camera.z = clamp(z, 1, 3.35);
+  pan(u - x / sx(), v - y / sy());
+}
+function clearing(x, y, r) {
+  return !game.path.some((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < r * r);
+}
+function details() {
+  for (let j = 0; j < 60; j++) {
+    let x = R(map.width - 30),
+      y = R(2) ? 31 + R(39) : map.height - 80 + R(43);
+    if (stage < 5 || stage > 8) oak(x, y, 0.8 + rnd() * 0.6, stage > 8 ? 2 : 0);
+    else pine(x, y, 1.12 + rnd() * 0.63, 1);
+  }
+  landmarks(false);
+  for (let [u, v] of [
+    [0.092, 0.489],
+    [0.205, 0.334],
+    [0.268, 0.61],
+    [0.372, 0.737],
+    [0.41, 0.486],
+    [0.502, 0.315],
+    [0.545, 0.661],
+    [0.633, 0.419],
+    [0.709, 0.729],
+    [0.798, 0.268],
+    [0.859, 0.729],
+    [0.974, 0.36],
+  ]) {
+    if (clearing(u * 1920, v * 1080, 115))
+      habitat(
+        round(u * map.width),
+        round(v * map.height),
+        0.85 + rnd() * 0.63,
+        region,
+      );
+  }
+  for (let j = 0; j < 90; j++) {
+    const x = 12 + R(map.width - 50),
+      y = 92 + R(map.height - 208);
+    if (clearing((x * 1920) / map.width, (y * 1080) / map.height, 69)) {
+      el(x, y, 5, 2, "#16173355");
+      b(x, y - 5, 2, 5, cream);
+      el(x + 1, y - 5, 4, 2, "#9c254e");
+      b(x - 2, y - 7, 6, 2, "#f8583c");
+      b(x, y - 7, 2, 1, cream);
+    }
+  }
+}
+function relic(i, x, y) {
+  const data = relics[i - 1],
+    color = [
+      "#9ce243",
+      "#88e637",
+      "#ffca49",
+      "#ff8541",
+      "#f3c44a",
+      "#cc75fc",
+      "#55f1fc",
+      "#ffe16a",
+      "#8ddb59",
+      "#ff9637",
+      "#ff553a",
+      "#76ccff",
+      "#ffcc45",
+      "#ffa068",
+      "#7ea9ff",
+      "#ff703f",
+      "#ad72ff",
+      "#75eaff",
+      "#fa68c8",
+      "#cb89ff",
+    ][i - 11];
+  for (let [u, v] of [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ])
+    sprite(data, x - 7 + u, y - 7 + v, { g: ink, w: ink, s: ink }, 2);
+  sprite(
+    data,
+    x - 7,
+    y - 7,
+    { g: color, w: cream, s: shadeColor(color, 0.59) },
+    2,
+  );
+  data.split("/").forEach((row, j) =>
+    [...row].forEach((a, k) => {
+      if (a === "g") b(x - 7 + 2 * k, y - 7 + 2 * j, 1, 1, cream);
+    }),
+  );
+  if (i > 20) {
+    b(x - 6, y + 7, 12, 1, ink);
+    b(x - 5, y + 7, 10, 1, gold);
+    b(x, y + 6, 2, 2, cream);
+  }
+}
+function start(n) {
+  if (n > profile.level) return;
+  go("battle");
+  level = n;
+  chapter = region = zone(n);
+  stage = [1, 3, 5, 4, 9, 2, 11, 7, 10, 12][region];
+  keep = profile.rank + 1;
+  game = new Battle(n, profile).prepare();
+  camera.x = camera.y = stepAcc = 0;
+  camera.z = 1;
+  terrain();
+  if (profile.lights && profile.quality >= 2 && illuminate === undefined)
+    illuminate = lighting();
+  tone(226, 0.28, 0.055, 576);
+}
+function drawCircle(u, v, r, valid) {
+  c.beginPath();
+  c.ellipse(X(u), Y(v), r * sx(), r * sy(), 0, 0, Math.PI * 2);
+  c.fillStyle = valid ? "#adffd632" : "#ff3f3544";
+  c.fill();
+  c.strokeStyle = valid ? "#fffca9" : "#ff7867";
+  c.setLineDash([3, 2]);
+  c.stroke();
+  c.setLineDash([]);
+}
+function lightning(x, y, u, v, k) {
+  let m = max(2, round(hypot(x - u, y - v) / 9)),
+    a = x,
+    d = y;
+  for (let i = 1; i <= m; i++) {
+    let q =
+        x + ((u - x) * i) / m + (i === m ? 0 : sin(i * 23 + clock * 35) * 3),
+      l = y + ((v - y) * i) / m + (i === m ? 0 : cos(i * 7 + clock * 39) * 3);
+    line(a - 1, d - 1, q - 1, l - 1, k, 3);
+    line(a, d, q, l, cream);
+    a = q;
+    d = l;
+  }
+}
+function effects() {
+  for (let f of game.fx) {
+    let a = clamp(f.t / f.life, 0, 1),
+      x = X(f.x),
+      y = Y(f.y),
+      u = X(f.u),
+      v = Y(f.v),
+      k = f.col;
+    if (f.kind === "shot") {
+      if (profile.quality >= 2)
+        glow(x + (u - x) * a, y + (v - y) * a, 10, k, 0.65);
+      for (let i = 4; i >= 0; i--) {
+        let n = max(0, a - i * 0.064);
+        b(
+          x + (u - x) * n,
+          y + (v - y) * n - sin(n * 3.14) * 4,
+          i ? 2 : 4,
+          i ? 2 : 4,
+          i ? k : cream,
+        );
+      }
+    } else if (f.kind === "bolt") lightning(x, y, u, v, k);
+    else if (f.kind === "gas") {
+      c.globalAlpha = 0.65 * (1 - a);
+      for (let j = 0; j < 18; j++) {
+        el(
+          x - j * 12 * a,
+          y + sin(j) * 18 - 26 * a,
+          round(8 + a * 19),
+          round(6 + a * 14),
+          j % 2 ? "#8ce846" : "#d2f839",
+        );
+      }
+      c.globalAlpha = 1;
+    } else if (f.kind === "dmg") label("−" + f.u, x, y - 22 * a, 11, k);
+    else if (f.kind === "surge")
+      label(B.cards[f.u][9], x, y - 14 * a, 10, gold);
+    else {
+      if (f.kind === "ruins") {
+        el(x, y, 17, 5, "#3829389a");
+        for (let j = 0; j < 9; j++)
+          b(
+            x - 17 + j * 4,
+            y - 3 - 2 * sin(j),
+            6,
+            4,
+            j % 2 ? "#88736b" : "#c9ae93",
+          );
+      }
+      if (f.kind === "repair") label("+", x, y - 16 * a, 16, k);
+      if (!profile.particles) continue;
+      glow(x, y, 22 * (1 - a), k, 0.58);
+      for (let j = 0; j < (profile.quality === 3 ? 17 : 8); j++) {
+        let l = a * (12 + j),
+          size = round(4 * (1 - a));
+        b(
+          x + l * cos(j * 8),
+          y + l * sin(j * 8) + a * a * 8,
+          size,
+          size,
+          j % 3 ? k : cream,
+        );
+      }
+    }
+  }
+}
+function bar(x, y, w, frac, col) {
+  box(round(x), round(y), w, 5, ink, 1);
+  b(x + 1, y + 1, round((w - 2) * clamp(frac, 0, 1)), 3, col);
+  b(x + 1, y + 1, round((w - 2) * clamp(frac, 0, 1)), 1, "#ffffff48");
+}
+function enemyUnit(e, z) {
+  let a = clamp(stepAcc / 0.05, 0, 1),
+    u = e.x + (e.ox === undefined ? 0 : (e.ox - e.x) * (1 - a)),
+    v = e.y + (e.oy === undefined ? 0 : (e.oy - e.y) * (1 - a));
+  const boss = e.i === 7;
+  let x = X(u) + (boss ? 0 : ((e.id % 3) - 1) * 4 * z),
+    y = Y(v) + (boss ? 0 : ((e.id % 2) - 0.5) * 5 * z);
+  if (x < -90 * z || x > W + 90 * z || y < 0 || y > H + 100 * z) return;
+  const j = e.i === 14 ? 3 : e.i === 15 ? 0 : e.i - 1;
+  if (boss) {
+    const col = e.cast > 0 ? "#ff4124" : "#" + B.zones[region + 1][3];
+    glow(x, y - 22 * z, 46 * z, col, 0.56);
+    if (profile.particles)
+      for (let i = 0; i < 18; i++) {
+        let a = i * 2.396 + clock * (e.cast > 0 ? 4 : 1);
+        let u = x + cos(a) * 38 * z,
+          v = y + sin(a) * 10 * z;
+        b(u, v, 3 * z, 1 * z, col);
+        if (i % 3 === 0)
+          b(u + z, v - ((z * (clock * 17 + i * 4)) % 29), 2 * z, 2 * z, cream);
+      }
+  }
+  icon(x, y, (boss ? 0.79 : e.elite ? 0.95 : 0.74) * z, () => {
+    enemyArt({ ...e, x: 0, y: 0, i: j, rage: e.phase === 2 });
+    if (e.i === 14) {
+      b(-13, -33, 27, 8, ink);
+      b(-12, -32, 25, 6, "#f58a22");
+      b(-10, -31, 20, 2, gold);
+      line(5, -6, 18, -30, "#773021", 3);
+      rect(11, -30, 15, 11, "#9cb7da");
+      b(13, -29, 11, 2, cream);
+    }
+    if (e.i === 15) {
+      el(0, -24, 10, 5, "#771c97");
+      b(-7, -29, 14, 4, "#f16ffd");
+      line(-11, -4, -11, -23, gold, 2);
+      el(-11, -22, 4, 4, "#ff76ea");
+      b(-12, -24, 2, 3, cream);
+    }
+    if (e.elite) costume(0, -27, 1, 2);
+    if (e.burn > 0) extraWeapon(7, 7, -12);
+    if (e.slow > 0) el(0, 0, 10, 2, "#73f6ff");
+  });
+  if (!boss && game.running) {
+    let h = y - z * (e.i >= 14 || e.elite ? 34 : 24);
+    bar(
+      x - 9 * z,
+      h,
+      18 * z,
+      e.hp / e.life,
+      e.armor > 0 ? "#62e2ff" : "#94ef58",
+    );
+    if (e.elite) star(x, h - 7, 1);
+  }
+  if (e.fear > 0) label("!", x, y - 29 * z, 12, gold);
+  if (e.target && e.target.hp > 0) {
+    const tx = X(e.target.x),
+      ty = Y(e.target.y);
+    c.strokeStyle = "#ff503f";
+    c.setLineDash([3, 3]);
+    c.beginPath();
+    c.moveTo(x, y - 8 * z);
+    c.lineTo(tx, ty - 14 * z);
+    c.stroke();
+    c.setLineDash([]);
+    label("!", tx, ty - 44 * z, 14, "#ff9c42");
+  }
+}
+function field() {
+  const z = camera.z,
+    dx = -camera.x * sx(),
+    dy = -camera.y * sy(),
+    w = W * z,
+    h = H * z;
+  let bg = map;
+  if (profile.quality >= 2 && profile.lights) {
+    if (illuminate === undefined) illuminate = lighting();
+    if (illuminate) bg = illuminate();
+  }
+  c.drawImage(bg, dx, dy, w, h);
+  c.save();
+  c.translate(dx, dy);
+  c.scale(w / map.width, h / map.height);
+  landmarks(true);
+  for (let j = 0; j < 21; j++)
+    b(
+      29 + j * 3,
+      map.height * 0.43 + sin(j) * 15,
+      5 + sin(clock * 2 + j) * 3,
+      1,
+      "#c6f6ffaa",
+    );
+  c.restore();
+  if (profile.lights && profile.quality === 3) {
+    for (let j = 0; j < 5; j++) {
+      const x = (j * 271 + sin(clock * 0.18) * 42) % W;
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x + 37, 0);
+      c.lineTo(x - 201, H);
+      c.lineTo(x - 307, H);
+      c.fillStyle = "#fffdda0e";
+      c.fill();
+    }
+  }
+  if (profile.particles) {
+    let n = [12, 34, 70, 122][profile.quality];
+    for (let i = 1; i <= n; i++) {
+      const x = (i * 139 + clock * 4 + 10 * sin(clock + i * 5)) % W,
+        y =
+          (i * 71 + clock * (9 + (i % 6)) * (region >= 8 ? -1 : 1) + 100 * H) %
+          H;
+      b(
+        x,
+        y,
+        (i % 3) + 1,
+        region === 4 ? 2 : 1,
+        region === 2
+          ? "#fffaff"
+          : region === 4
+            ? "#ffbdd7"
+            : region >= 8
+              ? "#ff8b2c"
+              : "#ffef9a9a",
+      );
+      if (i % 8 === 0) glow(x, y, 6, region >= 8 ? "#ff7c25" : "#ffff75", 0.52);
+    }
+  }
+  const tx = X(1750),
+    ty = Y(560);
+  if (profile.particles && region === 5) {
+    for (let i = 0; i < 7; i++) {
+      c.globalAlpha = 0.18;
+      c.drawImage(
+        clouds[i],
+        round((clock * 10 + i * 148) % (W + 200)) - 160,
+        round(H * 0.29 + i * 28),
+      );
+    }
+    c.globalAlpha = 1;
+  }
+  if (focus && !game.towers.includes(focus)) focus = null;
+  if (focus) drawCircle(focus.x, focus.y, game.range(focus), true);
+  if (selected && mouse[1] > 51 && mouse[1] < H - 61) {
+    let x = wx(mouse[0]),
+      y = wy(mouse[1]);
+    drawCircle(
+      x,
+      y,
+      game.range({ card: selected, rank: 1 }),
+      game.free(x, y) && game.coins >= B.cards[selected][3],
+    );
+    icon(mouse[0], mouse[1], z * 1.3, () => weapon(selected - 1, 0, 0));
+  }
+  for (let t of game.towers) {
+    let x = X(t.x),
+      y = Y(t.y);
+    if (x < -50 * z || x > W + 50 * z || y < 0 || y > H + 45 * z) continue;
+    icon(x, y, z * 0.75, () => {
+      el(7, 3, 19, 6, "#27163750");
+      tower({ ...t, x: 0, y: 0, type: t.card - 1, level: t.rank });
+      rect(-15, 5, 31, 5, ink);
+      const k = game.charge(t.card);
+      for (let j = 0; j < k; j++)
+        b(
+          -13 + (j * 27) / k,
+          6,
+          floor(27 / k) - 1,
+          3,
+          j < t.shots ? defs[t.card - 1][5] : "#625675",
+        );
+      if (t.frozen > 0) box(-15, -35, 31, 39, "#89efffa5");
+      if (t.flash > 0) box(-15, -35, 31, 39, "#ff543e86");
+      if (t.hp < t.max) {
+        line(-11, -11, -6, -8, "#362039", 2);
+        line(-6, -8, -9, 0, "#362039", 2);
+      }
+    });
+    if (t.hp < t.max || focus === t)
+      bar(
+        x - 13 * z,
+        y + 9 * z,
+        26 * z,
+        t.hp / t.max,
+        t.hp > t.max * 0.4 ? "#9cf764" : "#fb4725",
+      );
+    if (game.guard > 0) glow(x, y - 18 * z, 26 * z, "#4effff", 0.4);
+  }
+  building = true;
+  icon(tx, ty, z * 0.8, () => {
+    c.translate(-610, -238);
+    baseArt();
+  });
+  building = false;
+  if (game.guard > 0) {
+    glow(tx, ty - 23 * z, 66 * z, "#41deff", 0.56);
+    c.strokeStyle = "#b2ffff";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(tx, ty - 23 * z, 60 * z, 0, 7);
+    c.stroke();
+    c.lineWidth = 1;
+  }
+  bar(
+    tx - 36 * z,
+    ty + 37 * z,
+    72 * z,
+    game.hp / game.maxHP,
+    game.guard > 0 ? "#48fafa" : "#a7f764",
+  );
+  for (const e of game.units) if (e.i !== 7) enemyUnit(e, z);
+  for (const e of game.units) if (e.i === 7) enemyUnit(e, z);
+  effects();
+}
+function cardSelect(i) {
+  focus = null;
+  selected = selected === i ? 0 : i;
+  if (selected && game.coins < B.cards[i][3]) tell("Не хватает монет боя");
+}
+function ability(f) {
+  if (f ? game.fart() : game.protect())
+    tone(f ? 144 : 520, 0.45, 0.08, f ? 34 : 1180, f ? "sawtooth" : "sine");
+  else
+    tell(
+      game.running ? "Способность восстанавливается" : "Сначала начни волну",
+    );
+}
+function advance() {
+  if (mode === "pause") mode = "";
+  else if (!mode && game.running) mode = "pause";
+  else if (!mode) {
+    game.launch();
+    tone(276, 0.12, 0.04, 556);
+  }
+}
+function turretMenu(t) {
+  const x = W / 2 - 253,
+    y = Y(t.y) > H - 145 ? 70 : H - 109;
+  panel(x, y, 506, 43);
+  btn(x, y, 506, 43, () => {});
+  label(
+    B.cards[t.card][1] + "  ·  " + t.rank + "/3",
+    x + 12,
+    y + 12,
+    10,
+    gold,
+    "left",
+  );
+  label(t.hp + " / " + t.max + " HP", x + 12, y + 27, 10, cream, "left");
+  const command = (a) => () => {
+    if (!game.improve(t, a)) {
+      tell(
+        a === "repair" && !game.fixCost(t)
+          ? "Постройка цела"
+          : a === "upgrade" && t.rank === 3
+            ? "Максимальный уровень"
+            : "Не хватает монет боя",
+      );
+      return;
+    }
+    if (a === "sell") focus = null;
+    tone(369, 0.14, 0.05, 774);
+  };
+  uiButton(
+    x + 110,
+    y + 5,
+    122,
+    32,
+    t.rank === 3 ? "Максимум" : "Улучшить  " + game.upCost(t),
+    command("upgrade"),
+    t.rank < 3 ? 2 : 4,
+    10,
+  );
+  uiButton(
+    x + 235,
+    y + 5,
+    110,
+    32,
+    "Ремонт  " + game.fixCost(t),
+    command("repair"),
+    t.hp < t.max ? 5 : 4,
+    10,
+  );
+  uiButton(
+    x + 348,
+    y + 5,
+    116,
+    32,
+    "Продать  +" + floor((t.paid * 0.65 * t.hp) / t.max),
+    command("sell"),
+    3,
+    10,
+  );
+  uiButton(x + 467, y + 5, 32, 32, "×", () => (focus = null), 1, 15);
+}
+function hud() {
+  const g = game,
+    M = W / 2;
+  panel(9, 8, 220, 35);
+  crest("heart", 25, 24, 1.35);
+  label(g.hp + "/" + g.maxHP, 42, 24, 11, cream, "left");
+  icon(111, 24, 1.56, () => coin(0, 0));
+  label(g.coins, 123, 24, 12, gold, "left");
+  label("Волна " + g.wave + "/3", 192, 24, 9.5);
+  const boss = g.units.find((e) => e.i === 7),
+    alarm = g.units.find((e) => e.cast > 0);
+  panel(M - 121, 8, 242, 35);
+  if (boss) {
+    label(
+      B.boss[g.n / 5][1] + "   " + Math.ceil(boss.hp) + " / " + boss.life,
+      M,
+      20,
+      11,
+      gold,
+    );
+    bar(M - 102, 29, 204, boss.hp / boss.life, "#ff434b");
+  } else
+    label(
+      "Уровень " + g.n + "   ·   " + B.zones[region + 1][1],
+      M,
+      24,
+      12,
+      gold,
+    );
+  uiButton(
+    W - 189,
+    8,
+    48,
+    35,
+    "×" + g.speed,
+    () => (g.speed = 3 - g.speed),
+    5,
+    14,
+  );
+  uiButton(W - 138, 8, 39, 35, "?", () => openOverlay("help"), 0, 14);
+  uiButton(W - 96, 8, 39, 35, "", () => openOverlay("settings"), 0, 12, "gear");
+  uiButton(W - 54, 8, 44, 35, "II", () => (mode = "pause"), 3, 14);
+  if (alarm) {
+    panel(M - 117, 45, 234, 26, g.guard > 0 ? 5 : 1);
+    label(
+      g.guard > 0
+        ? "Щит активен"
+        : (alarm.i === 7 ? B.boss[g.n / 5][2] : "Удар") +
+            " · " +
+            alarm.cast.toFixed(1) +
+            " с  •  Щит [E]",
+      M,
+      57,
+      11,
+    );
+  } else if (!g.running && !focus) {
+    panel(M - 160, 47, 320, 24);
+    label(
+      g.n >= 9
+        ? "Искрогрыз бьёт издалека. Щит [E] защитит постройки"
+        : g.n >= 3
+          ? "Крушила ломает постройки. Следи за красным пунктиром"
+          : g.wave > 1
+            ? "Постройки восстановили до 35% прочности"
+            : "Выбери карту внизу и поставь оборону у тропы",
+      M,
+      58,
+      9.6,
+    );
+  }
+  if (camera.z > 1.01) {
+    let x = 12,
+      y = 51,
+      w = 105,
+      h = 59;
+    rect(x - 2, y - 2, w + 4, h + 4, ink);
+    c.drawImage(map, x, y, w, h);
+    for (const e of g.units)
+      b(x + (e.x / 1920) * w, y + (e.y / 1080) * h, 3, 3, "#ff2938");
+    c.strokeStyle = cream;
+    c.strokeRect(
+      x + (camera.x / 1920) * w,
+      y + (camera.y / 1080) * h,
+      w / camera.z,
+      h / camera.z,
+    );
+    btn(x, y, w, h, () =>
+      pan(
+        ((mouse[0] - x) / w) * 1920 - 960 / camera.z,
+        ((mouse[1] - y) / h) * 1080 - 540 / camera.z,
+      ),
+    );
+    uiButton(x, y + h + 3, w, 24, "Вся карта [C]", () => zoom(1), 0, 10);
+  }
+  if (g.chat > 0 && !focus && !selected && camera.z === 1 && !ttl) {
+    const a = jokes[g.speech] || ["А я говорил, домик надо страховать!"];
+    let x = W - 136,
+      y = H - 94;
+    panel(x - 126, y, 250, 26);
+    puppy(x - 110, y + 12, 0.49);
+    label(a[(g.n + g.id + g.towers.length) % a.length], x + 11, y + 12, 9.1);
+  }
+  const y = H - 59,
+    d = min(128, floor((W - 320) / 4)),
+    u = M - 2 * d - 65;
+  panel(9, y, W - 18, 51);
+  btn(9, y, W - 18, 51, () => {});
+  for (let f of [true, false]) {
+    let cd = f ? g.gas : g.shieldCD,
+      x = f ? 15 : W - 230;
+    uiButton(x, y + 6, 86, 38, "", () => ability(f), cd > 0 ? 4 : f ? 2 : 5);
+    if (f) gas(x + 19, y + 24, 1.55);
+    else crest("shield", x + 19, y + 23, 1.62);
+    label(f ? "Пук [F]" : "Щит [E]", x + 55, y + 17, 10);
+    label(cd > 0 ? Math.ceil(cd) + " сек" : "Готов", x + 55, y + 30, 9, gold);
+  }
+  profile.deck.forEach((i, j) => {
+    let x = u + j * d,
+      a = B.cards[i],
+      on = selected === i;
+    uiButton(
+      x,
+      y + 5,
+      d - 4,
+      40,
+      "",
+      () => cardSelect(i),
+      on ? 3 : g.coins < a[3] ? 4 : 0,
+    );
+    if (on) b(x + 4, y + 3, d - 12, 2, "#ffe560");
+    icon(x + 19, y + 24, 1.35, () => weapon(i - 1, 0, 0));
+    label(a[1], x + d / 2 + 12, y + 16, 9.2, on ? cream : "#" + B.colors[a[2]]);
+    coin(x + d / 2 - 3, y + 30);
+    label(a[3], x + d / 2 + 6, y + 30, 10, gold, "left");
+  });
+  uiButton(
+    W - 141,
+    y + 6,
+    126,
+    38,
+    g.running ? "Врагов  " + (g.units.length + g.queue.length) : "Начать волну",
+    advance,
+    g.running ? 0 : 2,
+    12,
+  );
+  if (focus) turretMenu(focus);
+}
+function back() {
+  if (mode === "settings" || mode === "help") mode = oldMode;
+  else if (mode === "end") go("map");
+  else if (mode) mode = "";
+  else if (scene === "battle") {
+    if (focus || selected) {
+      focus = null;
+      selected = 0;
+    } else mode = "pause";
+  } else go("map");
+}
+function overlay() {
+  buttons = [];
+  labels = [];
+  b(0, 0, W, H, "#0c0a23ae");
+  const x = W / 2,
+    y = H / 2;
+  if (mode === "settings") return options();
+  if (mode === "help") {
+    panel(x - 240, y - 167, 480, 334);
+    label("Как играть", x, y - 139, 20, gold);
+    const lines = [
+      ["1 – 4", "Выбери карту и нажми на место у дороги."],
+      ["Мышь", "Нажми на постройку для ремонта или улучшения."],
+      ["Пробел", "Начать волну или поставить бой на паузу."],
+      ["F", "Пук мопса пугает врагов и отбрасывает их."],
+      ["E", "Щит защищает крепость и всю оборону."],
+      ["Пунктир", "Враг целится в постройку. Включи щит!"],
+      ["Камера", "Колесо — зум, перетаскивание или WASD — сдвиг."],
+      ["C  /  F11", "Показать всю карту  /  на весь экран."],
+      ["Золото", "Выиграй три волны. Монеты боя не переносятся."],
+    ];
+    lines.forEach(([a, s], i) => {
+      label(a, x - 213, y - 104 + i * 24, 11, "#8eeaff", "left");
+      label(s, x - 122, y - 104 + i * 24, 11, cream, "left");
+    });
+    uiButton(x - 85, y + 116, 170, 34, "Понятно", back, 2, 13);
+    return;
+  }
+  const end = mode === "end",
+    won = game.over === "won";
+  panel(x - 161, y - 123, 322, 246);
+  label(
+    end ? (won ? "Победа!" : "Крепость пала") : "Пауза",
+    x,
+    y - 94,
+    21,
+    gold,
+  );
+  if (end) {
+    if (won) {
+      for (let i = 0; i < 3; i++)
+        star(x - 41 + i * 41, y - 57, 3, i < game.stars);
+    } else puppy(x, y - 59, 1.1);
+    label(
+      won
+        ? "Уровень " + game.n + "   ·   +" + game.reward + " золота"
+        : "Защити постройки щитом [E]",
+      x,
+      y - 23,
+      13,
+    );
+    uiButton(
+      x - 120,
+      y + 1,
+      240,
+      35,
+      won && game.n < 100 ? "Следующий уровень" : "Ещё раз",
+      () => start(game.n + (won && game.n < 100 ? 1 : 0)),
+      2,
+      13,
+    );
+    uiButton(x - 120, y + 44, 240, 35, "На карту", () => go("map"), 5, 13);
+    label(
+      won && game.n === 100
+        ? "Все сто уровней пройдены!"
+        : "Лучший результат сохраняется",
+      x,
+      y + 98,
+      10,
+    );
+  } else {
+    for (let [i, [t, fn]] of [
+      ["Продолжить", back],
+      ["Настройки", () => openOverlay("settings")],
+      ["Начать заново", () => start(game.n)],
+      ["Выйти на карту", () => go("map")],
+    ].entries())
+      uiButton(x - 120, y - 64 + i * 43, 240, 37, t, fn, [2, 5, 0, 1][i], 13);
+  }
+}
+function render() {
+  c = world.getContext("2d");
+  c.imageSmoothingEnabled = false;
+  buttons = [];
+  labels = [];
+  if (scene === "battle") {
+    field();
+    hud();
+  } else if (scene === "map") campaign();
+  else {
+    scenery();
+    b(0, 0, W, H, "#171033ab");
+    topBar(
+      { shop: "Магазин", deck: "Колода", pets: "Мопсы", keep: "Крепость" }[
+        scene
+      ],
+    );
+    if (scene === "pets") pets();
+    else if (scene === "keep") fortress();
+    else shop();
+  }
+  if (mode) overlay();
+  if (ttl > 0) {
+    const y = mode ? H - 28 : H - 94;
+    panel(W / 2 - 144, y, 288, 26);
+    label(toast, W / 2, y + 12, 10.5, gold);
+  }
+  cv.style.cursor = hit()
+    ? "pointer"
+    : drag?.moved
+      ? "grabbing"
+      : selected
+        ? "crosshair"
+        : "default";
+  out.imageSmoothingEnabled = false;
+  out.drawImage(world, 0, 0, cv.width, cv.height);
+  const s = cv.width / W;
+  out.textBaseline = "middle";
+  out.lineJoin = "round";
+  for (const [str, x, y, size, k, align, border] of labels) {
+    out.textAlign = align;
+    out.font = round(size * s) + "px Russo, sans-serif";
+    if (border) {
+      out.lineWidth = 1.9 * border * s;
+      out.strokeStyle = "#23162c";
+      out.strokeText(str, round(x * s), round(y * s));
+    }
+    out.fillStyle = k;
+    out.fillText(str, round(x * s), round(y * s));
+  }
+}
+function hit() {
+  return buttons.findLast((a) => inside(a.x, a.y, a.w, a.h));
+}
+function point(e) {
+  const rect = cv.getBoundingClientRect(),
+    u = (e.clientX - rect.left) / rect.width,
+    v = (e.clientY - rect.top) / rect.height;
+  mouse = [u * W, v * H];
+}
+function place() {
+  let x = wx(mouse[0]),
+    y = wy(mouse[1]);
+  if (mouse[1] < 45 || mouse[1] > H - 57) return;
+  if (selected) {
+    if (game.coins < B.cards[selected][3]) return tell("Не хватает монет боя");
+    if (!game.build(selected, x, y))
+      return tell("Здесь занято или слишком близко к краю");
+    tone(180, 0.14, 0.06, 411);
+    selected = 0;
+  } else
+    focus =
+      game.towers.findLast(
+        (t) => abs(x - t.x) < 39 && y > t.y - 83 && y < t.y + 25,
+      ) || null;
+}
+cv.oncontextmenu = (e) => e.preventDefault();
+cv.onpointerdown = (e) => {
+  audio();
+  point(e);
+  if (e.button === 2) {
+    focus = null;
+    selected = 0;
+    return;
+  }
+  cv.setPointerCapture(e.pointerId);
+  drag = { x: mouse[0], y: mouse[1], id: e.pointerId, button: hit() };
+};
+cv.onpointermove = (e) => {
+  point(e);
+  if (!drag || drag.id !== e.pointerId || drag.button || !game || mode) return;
+  let dx = mouse[0] - drag.x,
+    dy = mouse[1] - drag.y;
+  if (!drag.moved && hypot(dx, dy) < 4) return;
+  drag.moved = true;
+  if (camera.z === 1) zoom(1.48);
+  pan(camera.x - dx / sx(), camera.y - dy / sy());
+  drag.x = mouse[0];
+  drag.y = mouse[1];
+};
+cv.onpointerup = (e) => {
+  if (!drag || drag.id !== e.pointerId || e.button === 2) return;
+  point(e);
+  let a = drag;
+  drag = null;
+  if (a.moved) return;
+  let q = hit();
+  if (q && a.button && q.x === a.button.x && q.y === a.button.y) {
+    tone(435, 0.05, 0.025, 598);
+    q.fn();
+  } else if (!q && !a.button && game && !mode) place();
+  render();
+};
+cv.onpointercancel = () => (drag = null);
+cv.onwheel = (e) => {
+  e.preventDefault();
+  if (game && !mode) {
+    point(e);
+    zoom(camera.z * (e.deltaY < 0 ? 1.17 : 1 / 1.17), ...mouse);
+  }
+};
+window.onkeydown = (e) => {
+  const k = e.code;
+  if (k === "F11" || k === "Space") e.preventDefault();
+  if (e.repeat) return;
+  keys.add(k);
+  audio();
+  if (k === "F11") changeFull();
+  else if (k === "Escape") back();
+  else if (
+    (k === "Space" || k === "Enter") &&
+    game &&
+    (!mode || mode === "pause")
+  )
+    advance();
+  else if (!mode && game) {
+    if (/^Digit[1-4]$/.test(k)) cardSelect(profile.deck[Number(k.at(-1)) - 1]);
+    if (k === "KeyF" || k === "KeyE") ability(k === "KeyF");
+    if (k === "Home" || k === "KeyC") zoom(1);
+    if (k === "Equal" || k === "Minus")
+      zoom(camera.z * (k === "Equal" ? 1.25 : 0.8));
+  } else if (!mode && scene === "map" && k === "Enter") start(level);
+};
+window.onkeyup = (e) => keys.delete(e.code);
+window.onblur = () => {
+  drag = null;
+  keys.clear();
+  if (!mode && game?.running) mode = "pause";
+};
+let pendingResize;
+window.onresize = () => {
+  clearTimeout(pendingResize);
+  pendingResize = setTimeout(resized, 90);
+};
+function update(dt) {
+  ttl -= dt;
+  clock += dt;
+  globalTime = clock;
+  if (!game || mode) return;
+  const dx = +keys.has("KeyD") - keys.has("KeyA"),
+    dy = +keys.has("KeyS") - keys.has("KeyW");
+  if (dx || dy) {
+    if (camera.z === 1) zoom(1.6);
+    pan(
+      camera.x + (dt * dx * 690) / camera.z,
+      camera.y + (dt * dy * 690) / camera.z,
+    );
+  }
+  if (!game.running) {
+    game.chat -= dt;
+    for (let f of game.fx) f.t += dt;
+    game.fx = game.fx.filter((f) => f.t < f.life);
+    return;
+  }
+  stepAcc += dt * game.speed;
+  while (stepAcc >= 0.05 && game.running) {
+    let hp = game.hp,
+      coins = game.coins;
+    game.step();
+    stepAcc -= 0.05;
+    if (game.hp < hp) tone(116, 0.15, 0.044, 46);
+    else if (game.coins > coins) tone(645, 0.07, 0.012, 972, "sine");
+  }
+  if (game.over) {
+    mode = "end";
+    if (game.over === "won") {
+      level = profile.level;
+      save();
+      tone(392, 0.6, 0.055, 1556);
+    } else tone(174, 0.65, 0.055, 42);
+  }
+}
+function frame(ms) {
+  requestAnimationFrame(frame);
+  let interval = profile.limit ? 1000 / profile.limit : 0;
+  if (ms + 1 < mark) return;
+  mark = max(mark + interval, ms + interval * 0.5);
+  let dt = min(0.2, (ms - last) / 1000);
+  last = ms;
+  update(dt);
+  render();
+}
+resized();
+render();
+requestAnimationFrame(frame);

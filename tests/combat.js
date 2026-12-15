@@ -1,103 +1,87 @@
-() => {
-  const assert = (ok, message) => {
-    if (!ok) throw Error(message);
-  };
-  const setup = (i) => {
-    stage = i;
-    hp = startHP = 100;
-    running = true;
-    paused = false;
-    over = "";
-    mode = "";
-    wave = 3;
-    shield = shieldCD = gateBurn = gateFrost = 0;
-    units = [];
-    effects = [];
-    pulses = [];
-    spots.length = 0;
-    profile.mods = [];
-    baseTimer = 0;
-    fortTimers.fill(0);
-    add(6, 120);
-    return units[0];
-  };
-  const bossNames = new Set();
-  for (let i = 1; i <= 12; i++) {
-    let boss = setup(i);
-    bossNames.add(bossSkills[i - 1][0]);
-    boss.h *= 0.75;
-    boss.ability = 0;
-    bossTurn(boss, 0.1);
-    assert(hp === 100 && boss.cast > 0, "No warning on level " + i);
-    bossTurn(boss, 2.9);
-    assert(hp === 100 - bossSkills[i - 1][2], "No damage on level " + i);
-    if (i === 3 || i === 11) assert(gateBurn === 3, "Fire");
-    if (i === 5) assert(gateFrost === 4, "Ice");
-    if (i === 6) assert(boss.guard > 0, "Armor");
-    if (i === 10 || i === 12) assert(units.length === 3, "Minions");
-    boss = setup(i);
-    boss.ability = 0;
-    bossTurn(boss, 0.1);
-    protect();
-    bossTurn(boss, 2.9);
-    assert(
-      hp === 100 && gateBurn === 0 && units.length === 1,
-      "Shield failed " + i,
-    );
-  }
-  assert(bossNames.size === 12, "Boss variety");
-  let boss = setup(12);
-  boss.s = path.length / 1.5;
-  move(boss, 0.04);
-  assert(hp === 58 && boss.h > 0 && !over, "Siege begins");
-  for (let j = 0; j < 190 && running; j++) move(boss, 0.04);
-  assert(hp === 0 && over, "Siege must destroy gate");
-  for (let i = 0; i < 10; i++) {
-    let e = setup(12);
-    add(0, 123);
-    add(2, 126);
-    let t = { type: i, x: e.x, y: e.y + 26, level: 1, cd: 0, shots: 0 };
-    for (let k = 0; k < perks[i][1]; k++) attack(t);
-    assert(
-      t.shots === 0 &&
-        t.flare > 0 &&
-        effects.some((a) => a.k === "word" && a.u === perks[i][0]),
-      "Weapon " + i,
-    );
-    if (i === 2) assert(e.stun > 0, "Ice");
-    if (i === 4) assert(e.weak > 0, "Poison");
-    if (i === 6) assert(e.s < 120, "Tornado");
-    if (i === 7) assert(pulses.length === 5, "Lava");
-    if (i === 8)
-      assert(effects.filter((a) => a.k === "beam").length === 5, "Prism");
-    render();
-  }
-  for (let i = 0; i < 8; i++) {
-    let e = setup(12);
-    e.s = path.length / 1.5 - 55;
-    Object.assign(e, pos(e.s));
-    e.guard = 450;
-    profile.mods = [i];
-    baseTimer = 100;
-    wall = 0;
-    fortAttack(0.1);
-    assert(fortTimers[i] > 0, "Defense " + i);
-    if (i === 0) {
-      fortAttack(1);
-      fortAttack(1);
-      assert(e.stun > 0, "Wall");
+const fs = require("node:fs"),
+  assert = require("node:assert/strict");
+const { Battle, loadProfile } = Function(
+  ["book", "engine"]
+    .map((file) => fs.readFileSync("pc/" + file + ".js", "utf8"))
+    .join("\n") + ";return {Battle,loadProfile}",
+)();
+const legacy = loadProfile({
+  v: 2,
+  stars: [3, 2],
+  gold: 50,
+  keep: 3,
+  mods: [0, 2],
+  deck: [2, 0, 5, 3],
+  owned: [0, 2, 3, 5],
+});
+assert.deepEqual(legacy.deck, [3, 1, 6, 4]);
+assert.deepEqual(legacy.mods, [1, 3]);
+assert.equal(legacy.rank, 2);
+assert.equal(legacy.level, 3);
+assert.deepEqual(loadProfile(JSON.parse(JSON.stringify(legacy))), legacy);
+for (const i of [14, 15]) {
+  const p = loadProfile(),
+    g = new Battle(9, p);
+  const t = g.build(1, 160, Math.round(g.path[0].y) + 35);
+  assert.ok(t);
+  assert.ok(!g.build(1, t.x, t.y));
+  t.cd = 999;
+  g.launch();
+  g.queue = [];
+  const e = g.spawn(i, 160);
+  e.hp = e.life = 10000;
+  g.step();
+  assert.equal(e.target, t);
+  assert.ok(g.protect());
+  while (e.target) g.step();
+  assert.equal(t.hp, t.max);
+  assert.ok(t.frozen <= 0);
+  g.guard = 0;
+  for (let j = 0; j < 6; j++) {
+    e.raid = 0;
+    e.s = 160;
+    e.x = 124;
+    e.y = g.path[0].y;
+    g.step();
+    assert.equal(e.target, t);
+    while (e.target) g.step();
+    if (!g.towers.length) break;
+    assert.ok(t.hp < t.max);
+    if (i === 15) assert.ok(t.frozen > 0);
+    if (!j) {
+      const coins = g.coins,
+        cost = g.fixCost(t);
+      assert.ok(g.improve(t, "repair"));
+      assert.equal(g.coins, coins - cost);
+      assert.equal(t.hp, t.max);
     }
-    if (i === 1) assert(e.burn > 0, "Arrows");
-    if (i === 2) assert(e.slow > 0, "Moat");
-    if (i === 3)
-      assert(
-        effects.some((a) => a.k === "blast"),
-        "Cannon",
-      );
-    if (i === 4 || i === 5) assert(e.stun > 0, "Stun");
-    if (i === 6) assert(!e.guard && e.weak > 0, "Tank");
-    if (i === 7) assert(pulses.length === 6, "Dragon");
-    render();
   }
-  return true;
-};
+  assert.equal(g.towers.length, 0);
+  assert.ok(!g.improve(t, "sell"));
+  assert.ok(g.build(1, t.x, t.y));
+}
+for (let i = 1; i <= 30; i++) {
+  const p = loadProfile();
+  p.deck = [i];
+  const g = new Battle(95, p);
+  const t = g.build(i, 200, g.path[0].y + 10);
+  const target = g.spawn(9, 221);
+  g.spawn(7, 205);
+  t.shots = g.charge(i) - 1;
+  g.shoot(t);
+  assert.equal(t.shots, 0);
+  assert.ok(target.armor < target.life * 0.44 || target.hp < target.life);
+}
+for (let n = 5; n <= 100; n += 5) {
+  const g = new Battle(n, loadProfile()),
+    e = g.spawn(7);
+  g.boss(e);
+  assert.ok(g.hp < 100);
+  const hp = g.hp;
+  g.guard = 1;
+  g.boss(e);
+  assert.equal(g.hp, hp);
+}
+console.log(
+  "PASS: save migration, raids, shielding, repair, rebuilding, 30 cards and all boss attacks",
+);

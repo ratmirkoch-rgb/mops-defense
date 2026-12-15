@@ -36,19 +36,32 @@ func main() {
 	}
 	w := webview.NewWithOptions(webview.WebViewOptions{
 		DataPath: filepath.Join(dir, "WebView2"), AutoFocus: true,
-		WindowOptions: webview.WindowOptions{Title: "Мопс на страже 2.1.0", Center: true, Width: 1152, Height: 648, IconId: 1},
+		WindowOptions: webview.WindowOptions{Title: "Мопс на страже 4.0.0", Center: true, Width: 1152, Height: 648, IconId: 1},
 	})
 	if w == nil {
 		message("Не удалось открыть игру. Проверьте установку Microsoft Edge WebView2 Runtime.")
 		return
 	}
 	defer w.Destroy()
-	w.SetSize(720, 405, webview.HintMin)
-	path := filepath.Join(dir, "campaign-v2.json")
+	w.SetSize(640, 360, webview.HintMin)
+	path := filepath.Join(dir, "campaign-v4.json")
 	data, readErr := os.ReadFile(path)
+	if os.IsNotExist(readErr) {
+		data, readErr = os.ReadFile(filepath.Join(dir, "campaign-v2.json"))
+	}
 	if os.IsNotExist(readErr) {
 		data, _ = os.ReadFile(filepath.Join(dir, "progress.json"))
 	}
+	prefs := struct {
+		Full bool `json:"full"`
+	}{true}
+	_ = json.Unmarshal(data, &prefs)
+	display := &displayState{handle: uintptr(w.Window())}
+	if err := w.Bind("setDisplay", func(full bool) { w.Dispatch(func() { display.apply(full) }) }); err != nil {
+		message("Не удалось подключить настройки экрана.")
+		return
+	}
+	display.apply(prefs.Full)
 	initial, _ := json.Marshal(string(data))
 	err = w.Bind("writeCheckpoint", func(s string) bool {
 		if len(s) > 4096 || !json.Valid([]byte(s)) {
@@ -61,6 +74,6 @@ func main() {
 		message("Не удалось подключить сохранения.")
 		return
 	}
-	w.SetHtml(strings.Replace(game, "<script>", "<script>window.initialSave="+string(initial)+";", 1))
+	w.SetHtml(strings.Replace(game, "<script>", "<script>\"use strict\";window.initialSave="+string(initial)+";", 1))
 	w.Run()
 }

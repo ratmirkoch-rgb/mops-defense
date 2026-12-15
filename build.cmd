@@ -1,5 +1,6 @@
 @echo off
 setlocal
+node pc\build.js || exit /b 1
 set GOOS=windows
 set GOARCH=amd64
 set CGO_ENABLED=0
