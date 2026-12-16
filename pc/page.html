@@ -2,8 +2,8 @@
 <html lang="ru">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no"
-  /><title>Мопс на страже</title>
+    content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"
+  /><meta name="theme-color" content="#181731"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>Мопс на страже</title>
   <style>
     @font-face {
       font-family: Russo;
@@ -11,8 +11,9 @@
     }
 
 *{margin:0;box-sizing:border-box}
-html,body{overflow:hidden;background:#111830;width:100%;height:100%}
-canvas{width:100vw;height:100dvh;display:block;image-rendering:pixelated;touch-action:none;user-select:none}
+html,body{overflow:hidden;overscroll-behavior:none;background:#111830;width:100%;height:100%;-webkit-tap-highlight-color:transparent}
+body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+canvas{width:100%;height:100%;-webkit-touch-callout:none;display:block;image-rendering:pixelated;touch-action:none;user-select:none}
 
 </style><canvas id="screen" aria-label="Мопс на страже. Кампания из ста уровней"></canvas>
 <script>

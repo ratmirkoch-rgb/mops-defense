@@ -35,7 +35,7 @@ function mapSprites() {
 }
 const scripts =
   mapSprites() +
-  ["book", "engine", "art", "interface", "landscape", "sound", "play"]
+  ["book", "engine", "art", "interface", "landscape", "sound", "phone", "play"]
     .map((name) => read(name + ".js"))
     .join("\n");
 new Function(scripts);

@@ -60,7 +60,8 @@ function terrain() {
   path = [];
   for (let d = 0; d <= game.len; d += 0.95) {
     const a = game.pos(d);
-    path.push([(a.x * width) / 1920, (a.y * height) / 1080]);
+    const [x, y] = plane(a.x, a.y);
+    path.push([(x * width) / 1920, (y * height) / 1080]);
   }
   let road = new Float32Array(width * height).fill(100);
   for (let i = 0; i < path.length; i += 3) {

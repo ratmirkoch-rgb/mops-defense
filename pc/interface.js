@@ -1,17 +1,21 @@
-let profile;
+const touchDevice =
+  !window.setDisplay &&
+  (navigator.maxTouchPoints > 0 || matchMedia("(pointer:coarse)").matches);
+let savedProfile;
 try {
-  profile = loadProfile(
-    JSON.parse(
-      window.initialSave ||
-        (window.writeCheckpoint ? "null" : null) ||
-        localStorage.getItem("mops-v4") ||
-        localStorage.getItem("pug-save-v2") ||
-        localStorage.getItem("pug-save") ||
-        "null",
-    ),
+  savedProfile = JSON.parse(
+    window.initialSave ||
+      (window.writeCheckpoint ? "null" : null) ||
+      localStorage.getItem("mops-v4") ||
+      localStorage.getItem("pug-save-v2") ||
+      localStorage.getItem("pug-save") ||
+      "null",
   );
-} catch {
-  profile = loadProfile();
+} catch {}
+const profile = loadProfile(savedProfile);
+if (touchDevice && savedProfile?.quality == null) {
+  profile.quality = 1;
+  profile.lights = false;
 }
 let scene = "map",
   mode = "",
@@ -288,13 +292,17 @@ function topBar(title) {
 }
 const gradeNames = ["Низкое", "Среднее", "Высокое", "Ультра"];
 function resized() {
-  const w = max(innerWidth, 1),
-    h = max(1, innerHeight);
+  const w = max(cv.clientWidth || innerWidth, 1),
+    h = max(1, cv.clientHeight || innerHeight);
+  touchUI = touchDevice || (!window.setDisplay && w <= 550);
+  const before = portrait;
+  portrait = touchUI && w < h;
+  if (before !== portrait && game) zoom(1);
   const ratio = clamp(w / h, 0.285, 6);
-  W = max(720, round(405 * ratio));
-  H = max(405, round(720 / ratio));
+  W = portrait ? max(420, round(744 * ratio)) : max(720, round(405 * ratio));
+  H = portrait ? max(744, round(420 / ratio)) : max(405, round(720 / ratio));
   const height = min(
-    profile.res || round(h * (devicePixelRatio || 1)),
+    profile.res || round(h * min(touchUI ? 2 : 4, devicePixelRatio || 1)),
     floor(8192 / ratio),
     4320,
     floor(Math.sqrt(22900000 / ratio)),
@@ -315,10 +323,19 @@ function resized() {
 function display() {
   if (window.setDisplay)
     window.setDisplay(full).catch(() => tell("Не удалось изменить режим окна"));
-  else if (full && !document.fullscreenElement)
-    cv.requestFullscreen().catch(() => {
+  else if (
+    full &&
+    !document.fullscreenElement &&
+    !document.documentElement.requestFullscreen
+  ) {
+    full = false;
+    tell("Открой игру с экрана «Домой»");
+  } else if (full && !document.fullscreenElement)
+    document.documentElement.requestFullscreen().catch(() => {
       full = false;
-      tell("В браузере используй F11");
+      tell(
+        touchUI ? "Открой игру с экрана «Домой»" : "В браузере используй F11",
+      );
     });
   else if (!full && document.fullscreenElement) document.exitFullscreen();
   profile.full = full;
@@ -336,8 +353,8 @@ document.addEventListener("fullscreenchange", () => {
 function options() {
   let u = W / 2 - 178,
     v = H / 2 - 177;
-  panel(u, v, 356, 354);
-  label("Настройки", W / 2, v + 21, 17, gold);
+  if (!portrait) panel(u, v, 356, 354);
+  if (!portrait) label("Настройки", W / 2, v + 21, 17, gold);
   const rows = [
     ["Режим экрана", full ? "Весь экран" : "Оконный", changeFull],
     [
@@ -387,6 +404,42 @@ function options() {
     ],
     ["Звук", sound ? "Вкл." : "Выкл.", () => (profile.sound = sound = !sound)],
   ];
+  if (portrait) {
+    v = H / 2 - 254;
+    panel(u - 15, v, 386, 508);
+    label("Настройки", W / 2, v + 28, 20, gold);
+    rows.forEach(([name, val, fn], i) => {
+      const y = v + 55 + 52 * i;
+      box(u - 4, y, 364, 48, i % 2 ? "#251c30" : "#392a40");
+      label(name, u + 5, y + 24, 13, cream, "left");
+      label(val, u + 252, y + 24, 12, "#8fe6ff");
+      for (let d of [-1, 1])
+        uiButton(
+          u + 230 + d * 83,
+          y + 2,
+          43,
+          44,
+          d < 0 ? "‹" : "›",
+          () => {
+            fn(d);
+            save();
+          },
+          5,
+          21,
+        );
+    });
+    uiButton(
+      W / 2 - 110,
+      v + 438,
+      220,
+      51,
+      "Готово",
+      () => (mode = oldMode),
+      2,
+      17,
+    );
+    return;
+  }
   rows.forEach(([name, val, fn], i) => {
     const y = v + 43 + 35 * i;
     box(u + 13, y, 330, 31, i % 2 ? "#251c30" : "#392a40");
@@ -408,7 +461,9 @@ function options() {
       );
   });
   label(
-    "Пропорции подстраиваются под окно. F11 — весь экран.",
+    touchUI
+      ? "На телефоне можно играть в обеих ориентациях."
+      : "Пропорции подстраиваются под окно. F11 — весь экран.",
     W / 2,
     v + 296,
     9,
@@ -431,6 +486,27 @@ function cardArt(i, x, y, z) {
   glow(x, y, 20 * z, col, 0.32);
   icon(x, y, z * 1.64, () => weapon(i - 1, 0, 0));
 }
+function swapSlot(i, k) {
+  if (swap) {
+    profile.deck[k] = swap;
+    save();
+    tell("Колода обновлена");
+    swap = 0;
+  } else {
+    choice = i;
+    page = floor((i - 1) / 10);
+  }
+}
+function stock(i) {
+  const a = fort ? B.talents[i] : B.cards[i];
+  return {
+    a,
+    have: (fort ? profile.mods : profile.cards).includes(i),
+    cost: fort ? a[3] : price(i),
+    req: fort ? a[2] : required(i),
+    eq: !fort && profile.deck.includes(i),
+  };
+}
 function shop() {
   const deck = scene === "deck",
     u = round(W / 2) - 336,
@@ -450,17 +526,7 @@ function shop() {
       cardArt(i, x + 22, y + 22, 0.96);
       label(B.cards[i][1], x + 89, y + 14, 11);
       label(k + 1 + "   •   " + B.cards[i][3], x + 88, y + 30, 10, gold);
-      btn(x, y, 141, 45, () => {
-        if (swap) {
-          profile.deck[k] = swap;
-          save();
-          tell("Колода обновлена");
-          swap = 0;
-        } else {
-          choice = i;
-          page = floor((i - 1) / 10);
-        }
-      });
+      btn(x, y, 141, 45, () => swapSlot(i, k));
     });
   } else {
     uiButton(
@@ -547,12 +613,8 @@ function shop() {
         j === page ? 5 : 0,
         10,
       );
-  let i = choice,
-    a = fort ? B.talents[i] : B.cards[i],
-    owned = (fort ? profile.mods : profile.cards).includes(i),
-    cost = fort ? a[3] : price(i),
-    need = fort ? a[2] : required(i),
-    eq = !fort && profile.deck.includes(i);
+  const i = choice,
+    a = fort ? B.talents[i] : B.cards[i];
   const y = v + 244;
   panel(u, y, 668, 80);
   label(
@@ -591,12 +653,17 @@ function shop() {
     "#a0daff",
     "left",
   );
+  buyCardButton(u + 463, y + 19, 189, 40, 12);
+}
+function buyCardButton(x, y, w, h, size) {
+  const i = choice,
+    { eq, have: owned, cost, req: need } = stock(i);
   const inactive = eq || (fort && owned) || profile.level < need || swap;
   uiButton(
-    u + 463,
-    y + 19,
-    189,
-    40,
+    x,
+    y,
+    w,
+    h,
     swap
       ? "Выбери слот"
       : eq
@@ -626,8 +693,15 @@ function shop() {
         });
     },
     inactive ? 4 : 2,
-    12,
+    size,
   );
+}
+function chooseDog(i) {
+  const owned = profile.dogs.includes(i);
+  buy(owned ? 0 : B.pugs[i][2], () => {
+    if (!owned) profile.dogs.push(i);
+    profile.dog = i;
+  });
 }
 function pets() {
   const u = W / 2 - 334,
@@ -646,11 +720,7 @@ function pets() {
     188,
     39,
     i === profile.dog ? "На страже" : owned ? "Выбрать" : "Купить за " + d[2],
-    () =>
-      buy(owned ? 0 : d[2], () => {
-        if (!owned) profile.dogs.push(i);
-        profile.dog = i;
-      }),
+    () => chooseDog(i),
     i === profile.dog ? 5 : 2,
     13,
   );
@@ -755,12 +825,16 @@ function fortress() {
     y + 41,
     10,
   );
+  upgradeButton(x + 83, y + 58, 252, 38, 13);
+}
+function upgradeButton(x, y, w, h, size) {
+  const k = profile.rank;
   let locked = profile.level < k * 5 + 1;
   uiButton(
-    x + 83,
-    y + 58,
-    252,
-    38,
+    x,
+    y,
+    w,
+    h,
     k === 10
       ? "Максимум"
       : locked
@@ -774,6 +848,6 @@ function fortress() {
         });
     },
     locked || k === 10 ? 4 : 2,
-    13,
+    size,
   );
 }

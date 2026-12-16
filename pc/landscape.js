@@ -165,7 +165,11 @@ function makeSky() {
 }
 // The two 5-level islands use the local coordinates of Scene.map in the Luau edition.
 const mapScale = () =>
-  H > W ? min(1.85, (H - 130) / 552) : min(W / 720, (H - 100) / 305);
+  portrait
+    ? min((W - 48) / 317, (H - 242) / 472)
+    : H > W
+      ? min(1.85, (H - 130) / 552)
+      : min(W / 720, (H - 100) / 305);
 const zoneArt = new Map();
 function mapColor(key, hex) {
   if (!chapter) return hex;
@@ -393,10 +397,16 @@ function makeAtlas() {
   ];
   // Give each coast a distinct profile. All map anchors follow the same projection.
   islands = [0, 1].map((j) => {
-    const x = vertical
-      ? W * (j ? 0.61 : 0.39)
-      : W / 2 + (j ? 1 : -1) * min(183 * f + (W - 720 * f) * 0.16, W * 0.255);
-    const y = vertical ? H * (j ? 0.275 : 0.69) : H * 0.43 + (j ? -9 : 9) * f;
+    const x = portrait
+      ? W / 2 + (j ? 1 : -1) * 12
+      : vertical
+        ? W * (j ? 0.61 : 0.39)
+        : W / 2 + (j ? 1 : -1) * min(183 * f + (W - 720 * f) * 0.16, W * 0.255);
+    const y = portrait
+      ? 100 + (H - 264) * (j ? 0.216 : 0.699)
+      : vertical
+        ? H * (j ? 0.275 : 0.69)
+        : H * 0.43 + (j ? -9 : 9) * f;
     const phase = chapter * 2.4 + j * 4.2;
     function offset(u) {
       return chapter
@@ -603,6 +613,7 @@ function campaign() {
   scenery();
   for (let i = 0; i < 10; i++) if (level !== chapter * 10 + i + 1) medal(i);
   medal((level - 1) % 10);
+  if (portrait) return phoneHeader();
   topBar();
   const mx = (W - 115) / 2,
     w = min(300, W - 470);

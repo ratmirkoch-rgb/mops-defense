@@ -51,6 +51,7 @@ function zoom(z, x = W / 2, y = H / 2) {
   pan(u - x / sx(), v - y / sy());
 }
 function clearing(x, y, r) {
+  if (portrait) [x, y] = unplane(x, y);
   return !game.path.some((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < r * r);
 }
 function details() {
@@ -165,7 +166,14 @@ function start(n) {
 }
 function drawCircle(u, v, r, valid) {
   c.beginPath();
-  c.ellipse(X(u), Y(v), r * sx(), r * sy(), 0, 0, Math.PI * 2);
+  c.ellipse(
+    ...screenPoint(u, v),
+    r * (portrait ? (W * camera.z) / 1080 : sx()),
+    r * (portrait ? ((H - 232) * camera.z) / 1920 : sy()),
+    0,
+    0,
+    Math.PI * 2,
+  );
   c.fillStyle = valid ? "#adffd632" : "#ff3f3544";
   c.fill();
   c.strokeStyle = valid ? "#fffca9" : "#ff7867";
@@ -191,12 +199,16 @@ function effects() {
   for (let f of game.fx) {
     if (f.t < 0) continue;
     let a = clamp(f.t / f.life, 0, 1),
-      x = X(f.x),
-      y = Y(f.y),
-      u = X(f.u),
-      v = Y(f.v),
+      [x, y] = screenPoint(f.x, f.y),
+      [u, v] = screenPoint(f.u, f.v),
       k = f.col;
     if (f.kind === "shot") {
+      if (portrait) {
+        x -= (42 * W * camera.z) / 1080;
+        y -= 16 * camera.z;
+        u -= (10 * W * camera.z) / 1080;
+        v -= 6 * camera.z;
+      }
       if (profile.quality >= 2)
         glow(x + (u - x) * a, y + (v - y) * a, 10, k, 0.65);
       for (let i = 4; i >= 0; i--) {
@@ -214,8 +226,8 @@ function effects() {
       c.globalAlpha = 0.65 * (1 - a);
       for (let j = 0; j < 18; j++) {
         el(
-          x - j * 12 * a,
-          y + sin(j) * 18 - 26 * a,
+          portrait ? x + sin(j) * 19 : x - j * 12 * a,
+          portrait ? y - j * 12 * a : y + sin(j) * 18 - 26 * a,
           round(8 + a * 19),
           round(6 + a * 14),
           j % 2 ? "#8ce846" : "#d2f839",
@@ -309,8 +321,7 @@ function fall(e) {
 }
 function drawFallen(z) {
   for (const body of game.fallen) {
-    const x = X(body.x),
-      y = Y(body.y),
+    const [x, y] = screenPoint(body.x, body.y),
       k = body.boss ? 2.15 : 1;
     if (x < -90 * z || x > W + 90 * z || y < -80 * z || y > H + 80 * z)
       continue;
@@ -337,8 +348,9 @@ function enemyUnit(e, z) {
     u = e.x + (e.ox === undefined ? 0 : (e.ox - e.x) * (1 - a)),
     v = e.y + (e.oy === undefined ? 0 : (e.oy - e.y) * (1 - a));
   const boss = e.i === 7;
-  let x = X(u) + (boss ? 0 : ((e.id % 3) - 1) * 4 * z),
-    y = Y(v) + (boss ? 0 : ((e.id % 2) - 0.5) * 5 * z);
+  const [px, py] = screenPoint(u, v);
+  let x = px + (boss ? 0 : ((e.id % 3) - 1) * 4 * z),
+    y = py + (boss ? 0 : ((e.id % 2) - 0.5) * 5 * z);
   if (x < -90 * z || x > W + 90 * z || y < 0 || y > H + 100 * z) return;
 
   if (boss) {
@@ -370,8 +382,7 @@ function enemyUnit(e, z) {
   }
   if (e.fear > 0) label("!", x, y - 29 * z, 12, gold);
   if (e.target && e.target.hp > 0) {
-    const tx = X(e.target.x),
-      ty = Y(e.target.y);
+    const [tx, ty] = screenPoint(e.target.x, e.target.y);
     c.strokeStyle = "#ff503f";
     c.setLineDash([3, 3]);
     c.beginPath();
@@ -442,8 +453,7 @@ function field() {
       if (i % 8 === 0) glow(x, y, 6, region >= 8 ? "#ff7c25" : "#ffff75", 0.52);
     }
   }
-  const tx = X(1750),
-    ty = Y(560);
+  const [tx, ty] = screenPoint(1750, 560);
   if (profile.particles && region === 5) {
     for (let i = 0; i < 7; i++) {
       c.globalAlpha = 0.18;
@@ -458,9 +468,13 @@ function field() {
   drawFallen(z);
   if (focus && !game.towers.includes(focus)) focus = null;
   if (focus) drawCircle(focus.x, focus.y, game.range(focus), true);
-  if (selected && mouse[1] > 51 && mouse[1] < H - 61) {
-    let x = wx(mouse[0]),
-      y = wy(mouse[1]);
+  if (
+    selected &&
+    !pinch &&
+    mouse[1] > (portrait ? 90 : 51) &&
+    mouse[1] < H - (portrait ? 126 : 61)
+  ) {
+    const [x, y] = spot(...mouse);
     drawCircle(
       x,
       y,
@@ -470,8 +484,7 @@ function field() {
     icon(mouse[0], mouse[1], z * 1.3, () => weapon(selected - 1, 0, 0));
   }
   for (let t of game.towers) {
-    let x = X(t.x),
-      y = Y(t.y);
+    const [x, y] = screenPoint(t.x, t.y);
     if (x < -50 * z || x > W + 50 * z || y < 0 || y > H + 45 * z) continue;
     icon(x, y, z * 0.75, () => {
       el(7, 3, 19, 6, "#27163750");
@@ -553,17 +566,19 @@ function advance() {
 function turretMenu(t) {
   const x = W / 2 - 253,
     y = Y(t.y) > H - 145 ? 70 : H - 109;
-  panel(x, y, 506, 43);
-  btn(x, y, 506, 43, () => {});
-  label(
-    B.cards[t.card][1] + "  ·  " + t.rank + "/3",
-    x + 12,
-    y + 12,
-    10,
-    gold,
-    "left",
-  );
-  label(t.hp + " / " + t.max + " HP", x + 12, y + 27, 10, cream, "left");
+  if (!portrait) {
+    panel(x, y, 506, 43);
+    btn(x, y, 506, 43, () => {});
+    label(
+      B.cards[t.card][1] + "  ·  " + t.rank + "/3",
+      x + 12,
+      y + 12,
+      10,
+      gold,
+      "left",
+    );
+    label(t.hp + " / " + t.max + " HP", x + 12, y + 27, 10, cream, "left");
+  }
   const command = (a) => () => {
     if (!game.improve(t, a)) {
       tell(
@@ -578,6 +593,7 @@ function turretMenu(t) {
     if (a === "sell") focus = null;
     tone(369, 0.14, 0.05, 774);
   };
+  if (portrait) return phoneTurret(t, command);
   uiButton(
     x + 110,
     y + 5,
@@ -611,6 +627,7 @@ function turretMenu(t) {
   uiButton(x + 467, y + 5, 32, 32, "×", () => (focus = null), 1, 15);
 }
 function hud() {
+  if (portrait) return phoneHud();
   const g = game,
     M = W / 2;
   panel(9, 8, 220, 35);
@@ -739,6 +756,7 @@ function hud() {
       () => cardSelect(i),
       on ? 3 : g.coins < a[3] ? 4 : 0,
     );
+    buttons.at(-1).card = i;
     if (on) b(x + 4, y + 3, d - 12, 2, "#ffe560");
     icon(x + 19, y + 24, 1.35, () => weapon(i - 1, 0, 0));
     label(a[1], x + d / 2 + 12, y + 16, 9.2, on ? cream : "#" + B.colors[a[2]]);
@@ -776,19 +794,32 @@ function overlay() {
     y = H / 2;
   if (mode === "settings") return options();
   if (mode === "help") {
+    if (portrait) return phoneHelp();
     panel(x - 240, y - 167, 480, 334);
     label("Как играть", x, y - 139, 20, gold);
-    const lines = [
-      ["1 – 4", "Выбери карту и нажми на место у дороги."],
-      ["Мышь", "Нажми на постройку для ремонта или улучшения."],
-      ["Пробел", "Начать волну или поставить бой на паузу."],
-      ["F", "Пук мопса пугает врагов и отбрасывает их."],
-      ["E", "Щит защищает крепость и всю оборону."],
-      ["Пунктир", "Враг целится в постройку. Включи щит!"],
-      ["Камера", "Колесо — зум, перетаскивание или WASD — сдвиг."],
-      ["C  /  F11", "Показать всю карту  /  на весь экран."],
-      ["Золото", "Выиграй три волны. Монеты боя не переносятся."],
-    ];
+    const lines = touchUI
+      ? [
+          ["Строй", "Нажми карту и место у тропы или перетащи карту."],
+          ["Ремонт", "Нажми на постройку для ремонта и улучшений."],
+          ["Волны", "Нажми «Начать волну». Выдержи три волны."],
+          ["Пук", "Мопс пугает врагов и отбрасывает их."],
+          ["Щит", "Защищает крепость и всю оборону."],
+          ["Пунктир", "Враг целится в постройку. Включи щит!"],
+          ["Камера", "Разведи два пальца для приближения."],
+          ["Обзор", "Перетаскивай поле одним пальцем."],
+          ["Золото", "Выиграй три волны. Монеты боя не переносятся."],
+        ]
+      : [
+          ["1 – 4", "Выбери карту и нажми на место у дороги."],
+          ["Мышь", "Нажми на постройку для ремонта или улучшения."],
+          ["Пробел", "Начать волну или поставить бой на паузу."],
+          ["F", "Пук мопса пугает врагов и отбрасывает их."],
+          ["E", "Щит защищает крепость и всю оборону."],
+          ["Пунктир", "Враг целится в постройку. Включи щит!"],
+          ["Камера", "Колесо — зум, перетаскивание или WASD — сдвиг."],
+          ["C  /  F11", "Показать всю карту  /  на весь экран."],
+          ["Золото", "Выиграй три волны. Монеты боя не переносятся."],
+        ];
     lines.forEach(([a, s], i) => {
       label(a, x - 213, y - 104 + i * 24, 11, "#8eeaff", "left");
       label(s, x - 122, y - 104 + i * 24, 11, cream, "left");
@@ -860,18 +891,21 @@ function render() {
   else {
     scenery();
     b(0, 0, W, H, "#171033ab");
-    topBar(
-      { shop: "Магазин", deck: "Колода", pets: "Мопсы", keep: "Крепость" }[
-        scene
-      ],
-    );
-    if (scene === "pets") pets();
-    else if (scene === "keep") fortress();
-    else shop();
+    if (portrait) phoneMenu();
+    else {
+      topBar(
+        { shop: "Магазин", deck: "Колода", pets: "Мопсы", keep: "Крепость" }[
+          scene
+        ],
+      );
+      if (scene === "pets") pets();
+      else if (scene === "keep") fortress();
+      else shop();
+    }
   }
   if (mode) overlay();
   if (ttl > 0) {
-    const y = mode ? H - 28 : H - 94;
+    const y = mode ? H - 32 : portrait ? H - 192 : H - 94;
     panel(W / 2 - 144, y, 288, 26);
     label(toast, W / 2, y + 12, 10.5, gold);
   }
@@ -887,7 +921,9 @@ function render() {
   const s = cv.width / W;
   out.textBaseline = "middle";
   out.lineJoin = "round";
-  for (const [str, x, y, size, k, align, border] of labels) {
+  for (let [str, x, y, size, k, align, border] of labels) {
+    if (touchUI && typeof str === "string")
+      str = str.replace(/ \[[EFC]\]/g, "");
     out.textAlign = align;
     out.font = round(size * s) + "px Russo, sans-serif";
     if (border) {
@@ -909,15 +945,29 @@ function point(e) {
   mouse = [u * W, v * H];
 }
 function place() {
-  let x = wx(mouse[0]),
-    y = wy(mouse[1]);
-  if (mouse[1] < 45 || mouse[1] > H - 57) return;
+  const [x, y] = spot(...mouse);
+  if (mouse[1] < (portrait ? 89 : 45) || mouse[1] > H - (portrait ? 126 : 57))
+    return;
   if (selected) {
     if (game.coins < B.cards[selected][3]) return tell("Не хватает монет боя");
     if (!game.build(selected, x, y))
       return tell("Здесь занято или слишком близко к краю");
     tone(180, 0.14, 0.06, 411);
     selected = 0;
+  } else if (touchUI) {
+    let best = Infinity;
+    focus = null;
+    for (const tower of game.towers) {
+      const [a, b] = screenPoint(tower.x, tower.y);
+      const distance = hypot(
+        mouse[0] - a,
+        (mouse[1] - b + 10 * camera.z) * 0.84,
+      );
+      if (distance < best && distance < max(23, 18 * camera.z)) {
+        focus = tower;
+        best = distance;
+      }
+    }
   } else
     focus =
       game.towers.findLast(
@@ -925,23 +975,68 @@ function place() {
       ) || null;
 }
 cv.oncontextmenu = (e) => e.preventDefault();
+const fingers = new Map();
+let pinch = null;
+function clearTouches() {
+  fingers.clear();
+  pinch = null;
+  drag = null;
+  if (touchUI) mouse = [-1, -1];
+}
+function touchSpan() {
+  const [[x, y], [u, v]] = fingers.values();
+  return [(x + u) / 2, (y + v) / 2, max(8, hypot(x - u, y - v))];
+}
 cv.onpointerdown = (e) => {
   audio();
   point(e);
   if (e.button === 2) {
+    clearTouches();
     focus = null;
     selected = 0;
     return;
   }
   cv.setPointerCapture(e.pointerId);
-  drag = { x: mouse[0], y: mouse[1], id: e.pointerId, button: hit() };
+  fingers.set(e.pointerId, mouse);
+  if (fingers.size > 1) {
+    drag = null;
+    if (game && !mode && fingers.size === 2) {
+      const [x, y, d] = touchSpan();
+      pinch = { d, z: camera.z, u: wx(x), v: wy(y) };
+    }
+    return;
+  }
+  drag = {
+    x: mouse[0],
+    y: mouse[1],
+    id: e.pointerId,
+    button: hit(),
+    touch: e.pointerType !== "mouse",
+  };
 };
 cv.onpointermove = (e) => {
   point(e);
-  if (!drag || drag.id !== e.pointerId || drag.button || !game || mode) return;
-  let dx = mouse[0] - drag.x,
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, mouse);
+  if (pinch && fingers.size === 2 && game && !mode) {
+    const [x, y, d] = touchSpan();
+    camera.z = clamp((pinch.z * d) / pinch.d, 1, 3.35);
+    pan(pinch.u - x / sx(), pinch.v - y / sy());
+    return;
+  }
+  if (!drag || drag.id !== e.pointerId || !game || mode) return;
+  const dx = mouse[0] - drag.x,
     dy = mouse[1] - drag.y;
-  if (!drag.moved && hypot(dx, dy) < 4) return;
+  if (!drag.moved && hypot(dx, dy) < (drag.touch ? 10 : 4)) return;
+  if (drag.button) {
+    if (!drag.button.card || !drag.touch) return;
+    if (!drag.moved) {
+      focus = null;
+      selected = drag.button.card;
+      drag.moved = true;
+    }
+    mouse = [mouse[0], mouse[1] - 43];
+    return;
+  }
   drag.moved = true;
   if (camera.z === 1) zoom(1.48);
   pan(camera.x - dx / sx(), camera.y - dy / sy());
@@ -949,19 +1044,35 @@ cv.onpointermove = (e) => {
   drag.y = mouse[1];
 };
 cv.onpointerup = (e) => {
-  if (!drag || drag.id !== e.pointerId || e.button === 2) return;
+  fingers.delete(e.pointerId);
+  if (pinch || !drag || drag.id !== e.pointerId || e.button === 2) {
+    if (!fingers.size) clearTouches();
+    return;
+  }
   point(e);
-  let a = drag;
+  const a = drag;
   drag = null;
-  if (a.moved) return;
-  let q = hit();
-  if (q && a.button && q.x === a.button.x && q.y === a.button.y) {
-    tone(435, 0.05, 0.025, 598);
-    q.fn();
-  } else if (!q && !a.button && game && !mode) place();
+  if (a.moved) {
+    if (a.button?.card && game && !mode) {
+      if (!hit() && mouse[1] < H - (portrait ? 126 : 58)) {
+        mouse[1] -= 43;
+        place();
+      } else selected = 0;
+    }
+  } else {
+    const q = hit();
+    if (q && a.button && q.x === a.button.x && q.y === a.button.y) {
+      tone(435, 0.05, 0.025, 598);
+      q.fn();
+    } else if (!q && !a.button && game && !mode) place();
+  }
+  if (a.touch) mouse = [-1, -1];
   render();
 };
-cv.onpointercancel = () => (drag = null);
+cv.onpointercancel = clearTouches;
+cv.onlostpointercapture = (e) => {
+  if (fingers.has(e.pointerId)) clearTouches();
+};
 cv.onwheel = (e) => {
   e.preventDefault();
   if (game && !mode) {
@@ -993,12 +1104,16 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => {
-  drag = null;
+  clearTouches();
   keys.clear();
   if (!mode && game?.running) mode = "pause";
 };
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) window.onblur();
+});
 let pendingResize;
 window.onresize = () => {
+  clearTouches();
   clearTimeout(pendingResize);
   pendingResize = setTimeout(resized, 90);
 };
