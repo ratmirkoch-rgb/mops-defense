@@ -33,13 +33,57 @@ function mapSprites() {
     ";\n"
   );
 }
+const dictionary = JSON.parse(read("en.json"));
+const parts = [
+  "book",
+  "engine",
+  "art",
+  "language",
+  "interface",
+  "landscape",
+  "sound",
+  "phone",
+  "play",
+].map((name) => read(name + ".js"));
+for (const code of parts) {
+  for (const [_, key] of code.matchAll(/"([^"\n]*[А-Яа-яЁё][^"\n]*)"/g)) {
+    if (!dictionary[key]) throw Error("Missing translation for " + key);
+  }
+}
 const scripts =
+  "const english = " +
+  read("en.json") +
+  ";\n" +
   mapSprites() +
-  ["book", "engine", "art", "interface", "landscape", "sound", "phone", "play"]
-    .map((name) => read(name + ".js"))
-    .join("\n");
-new Function(scripts);
+  parts.join("\n");
+const yandex = process.argv.includes("--yandex");
+const target = path.join(__dirname, yandex ? "../build/yandex" : "..");
+const code = (yandex ? read("../yandex/platform.js") + "\n" : "") + scripts;
+new Function(code);
+let page = read("page.html");
+if (yandex) {
+  page = page.replace(
+    "<style>",
+    `<script src="/sdk.js"></script>
+    <style>
+    body{display:grid;place-items:center;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+    @media(pointer:fine){canvas{max-width:200vh;max-height:200vw}}
+    </style>
+    <style>`,
+  );
+}
+fs.mkdirSync(target, { recursive: true });
 fs.writeFileSync(
-  path.join(__dirname, "../index.html"),
-  read("page.html").replace("<!--CODE-->", () => scripts),
+  path.join(target, "index.html"),
+  page.replace("<!--CODE-->", () => code),
 );
+if (yandex) {
+  fs.chmodSync(path.join(target, "index.html"), 0o644);
+  const archive = path.join(target, "../Mops-Yandex.zip");
+  require("node:child_process").execFileSync(
+    "zip",
+    ["-q", "-X", "-j", "-FS", archive, "index.html"],
+    { cwd: target },
+  );
+  console.log(archive);
+}

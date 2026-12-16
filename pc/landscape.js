@@ -75,7 +75,7 @@ function makeSky() {
   skyLayer.width = W;
   skyLayer.height = H;
   const night = [5, 6, 9].includes(chapter);
-  const skyColor = "#" + B.zones[chapter + 1][6];
+  const skyColor = "#" + book.zones[chapter + 1][6];
   const palette = night
     ? ["#122052", "#3c4d9c", "#bc80bb", "#ffa988"]
     : chapter === 8
@@ -173,7 +173,7 @@ const mapScale = () =>
 const zoneArt = new Map();
 function mapColor(key, hex) {
   if (!chapter) return hex;
-  const a = B.zones[chapter + 1].map((x) => "#" + x);
+  const a = book.zones[chapter + 1].map((x) => "#" + x);
   if (key === "isle") {
     const stones = ["482A38", "714339", "995436", "C37A47", "E29F55"];
     const j = stones.indexOf(hex);
@@ -569,7 +569,7 @@ function medal(i) {
   label(n, x, y - 2, n === 100 ? 11 : 13, hot ? gold : cream);
   if (boss) {
     rect(x + 12, y - 25, 32, 15, "#922448");
-    label("БОСС", x + 28, y - 18, 8, gold);
+    label(tr("БОСС"), x + 28, y - 18, 8, gold);
   }
   if (on) {
     const [dx, dy] = [
@@ -615,10 +615,17 @@ function campaign() {
   medal((level - 1) % 10);
   if (portrait) return phoneHeader();
   topBar();
+  languageButtons(10, 49, 43, 31);
   const mx = (W - 115) / 2,
     w = min(300, W - 470);
   panel(mx - w / 2, 10, w, 35);
-  label(chapter + 1 + " / 10   " + B.zones[chapter + 1][1], mx, 26, 12, gold);
+  label(
+    chapter + 1 + " / 10   " + book.zones[chapter + 1][1],
+    mx,
+    26,
+    12,
+    gold,
+  );
   for (let d of [-1, 1])
     uiButton(
       mx + (w / 2 - 19) * d - 14,
@@ -646,10 +653,10 @@ function campaign() {
   panel(10, y, W - 20, 51);
   const gap = min(112, floor((W - 342) / 4));
   for (let [j, [title, dest, color]] of [
-    ["Магазин", "shop", 3],
-    ["Колода", "deck", 5],
-    ["Мопсы", "pets", 6],
-    ["Башня", "keep", 1],
+    [tr("Магазин"), "shop", 3],
+    [tr("Колода"), "deck", 5],
+    [tr("Мопсы"), "pets", 6],
+    [tr("Башня"), "keep", 1],
   ].entries())
     uiButton(
       16 + j * gap,
@@ -664,9 +671,9 @@ function campaign() {
     );
   const a = 17 + gap * 4;
   b(a, y + 7, 2, 35, "#bd7548");
-  label("Уровень " + level, a + 12, y + 15, 12, cream, "left");
+  label(tr("Уровень ") + level, a + 12, y + 15, 12, cream, "left");
   label(
-    isBoss(level) ? B.boss[level / 5][1] : "3 волны",
+    isBoss(level) ? book.boss[level / 5][1] : tr("3 волны"),
     a + 12,
     y + 32,
     9.5,
@@ -687,11 +694,11 @@ function campaign() {
     y + 6,
     140,
     37,
-    level > profile.level ? "Закрыто" : "В бой",
+    level > profile.level ? tr("Закрыто") : tr("В бой"),
     () =>
       level <= profile.level
         ? start(level)
-        : tell("Сначала пройди уровень " + profile.level),
+        : tell(tr("Сначала пройди уровень ") + profile.level),
     level <= profile.level ? 2 : 4,
     15,
   );

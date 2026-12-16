@@ -1,4 +1,10 @@
-# Мопс на страже 4.1.0
+# Мопс на страже · Pug on Guard 4.2.0
+
+**[Play in English](https://mops-na-strazhe-7p4.majesticluck.chatgpt.site/?lang=en)** · [English listing and screenshots](https://mops-na-strazhe-7p4.majesticluck.chatgpt.site/listing.html?lang=en) · [Windows x64](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/main/downloads/MopsDefense-Windows-x64.zip)
+
+Choose English or Russian on the map or in Settings. You can switch during a battle without losing progress. First launch uses the platform or browser language. On Windows, extract the ZIP and open MopsDefense.exe. You can also open index.html in your browser. Saves stay on the device.
+
+В версии 4.2.0 появились кнопки RU и EN на карте и в настройках. В сборке Яндекс Игр язык при первом запуске определяет SDK. Выбранный вручную язык сохраняется вместе с кампанией. Переключение доступно и в бою.
 
 **[Играть в браузере на телефоне или ПК](https://mops-na-strazhe-7p4.majesticluck.chatgpt.site/)**
 
@@ -8,7 +14,7 @@
 
 Пиксельная игра для ПК и телефона. Выбери мопса, собери колоду из четырёх карт и защити крепость. Каждые пять уровней в бой вступает босс.
 
-**[Скачать для Windows 10/11 x64](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v4.1.0/downloads/MopsDefense-Windows-x64.zip)** · [Только EXE](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/v4.1.0/downloads/MopsDefense.exe) · [Релиз](https://github.com/ratmirkoch-rgb/mops-defense/releases/tag/v4.1.0)
+**[Скачать для Windows 10/11 x64](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/main/downloads/MopsDefense-Windows-x64.zip)** · [Только EXE](https://raw.githubusercontent.com/ratmirkoch-rgb/mops-defense/main/downloads/MopsDefense.exe)
 
 Распакуй архив и запусти **MopsDefense.exe**. Нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), который обычно уже установлен в Windows. Или открой **index.html** в современном Chrome или Edge. Игра работает локально без интернета, Roblox Studio и входа в аккаунт.
 

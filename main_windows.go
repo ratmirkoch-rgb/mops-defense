@@ -26,20 +26,20 @@ func main() {
 	runtime.LockOSThread()
 	root, err := os.UserCacheDir()
 	if err != nil {
-		message("Не найдена папка локальных данных Windows.")
+		message("Не найдена папка локальных данных Windows. / Windows local data folder not found.")
 		return
 	}
 	dir := filepath.Join(root, "MopsDefense")
 	if os.MkdirAll(dir, 0700) != nil {
-		message("Не удалось создать папку игры.")
+		message("Не удалось создать папку игры. / Could not create the game folder.")
 		return
 	}
 	w := webview.NewWithOptions(webview.WebViewOptions{
 		DataPath: filepath.Join(dir, "WebView2"), AutoFocus: true,
-		WindowOptions: webview.WindowOptions{Title: "Мопс на страже 4.1.0", Center: true, Width: 1152, Height: 648, IconId: 1},
+		WindowOptions: webview.WindowOptions{Title: "Pug on Guard 4.2.0", Center: true, Width: 1152, Height: 648, IconId: 1},
 	})
 	if w == nil {
-		message("Не удалось открыть игру. Проверьте установку Microsoft Edge WebView2 Runtime.")
+		message("Не удалось открыть игру. Проверьте установку Microsoft Edge WebView2 Runtime. / Game could not start. Check your Microsoft Edge WebView2 Runtime installation.")
 		return
 	}
 	defer w.Destroy()
@@ -58,7 +58,17 @@ func main() {
 	_ = json.Unmarshal(data, &prefs)
 	display := &displayState{handle: uintptr(w.Window())}
 	if err := w.Bind("setDisplay", func(full bool) { w.Dispatch(func() { display.apply(full) }) }); err != nil {
-		message("Не удалось подключить настройки экрана.")
+		message("Не удалось подключить настройки экрана. / Could not load display settings.")
+		return
+	}
+	if err := w.Bind("setGameLanguage", func(lang string) {
+		title := "Мопс на страже 4.2.0"
+		if lang == "en" {
+			title = "Pug on Guard 4.2.0"
+		}
+		w.Dispatch(func() { w.SetTitle(title) })
+	}); err != nil {
+		message("Не удалось подключить выбор языка. / Could not set the language.")
 		return
 	}
 	display.apply(prefs.Full)
@@ -71,7 +81,7 @@ func main() {
 		return os.WriteFile(tmp, []byte(s), 0600) == nil && os.Rename(tmp, path) == nil
 	})
 	if err != nil {
-		message("Не удалось подключить сохранения.")
+		message("Не удалось подключить сохранения. / Could not enable saves.")
 		return
 	}
 	w.SetHtml(strings.Replace(game, "<script>", "<script>\"use strict\";window.initialSave="+string(initial)+";", 1))

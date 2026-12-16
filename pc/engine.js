@@ -43,6 +43,7 @@ function loadProfile(old) {
     };
   }
   if (!old || ![2, 4].includes(old.v)) return p;
+  if (old.language === "ru" || old.language === "en") p.language = old.language;
   const prev = old.v === 2;
   const list = (a, b, shift = 0) => [
     ...new Set(

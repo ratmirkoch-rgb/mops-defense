@@ -236,7 +236,7 @@ function effects() {
       c.globalAlpha = 1;
     } else if (f.kind === "dmg") label("−" + f.u, x, y - 22 * a, 11, k);
     else if (f.kind === "surge")
-      label(B.cards[f.u][9], x, y - 14 * a, 10, gold);
+      label(book.cards[f.u][9], x, y - 14 * a, 10, gold);
     else {
       if (f.kind === "ruins") {
         el(x, y, 17, 5, "#3829389a");
@@ -354,7 +354,7 @@ function enemyUnit(e, z) {
   if (x < -90 * z || x > W + 90 * z || y < 0 || y > H + 100 * z) return;
 
   if (boss) {
-    const col = e.cast > 0 ? "#ff4124" : "#" + B.zones[region + 1][3];
+    const col = e.cast > 0 ? "#ff4124" : "#" + book.zones[region + 1][3];
     glow(x, y - 22 * z, 46 * z, col, 0.56);
     if (profile.particles)
       for (let i = 0; i < 18; i++) {
@@ -479,7 +479,7 @@ function field() {
       x,
       y,
       game.range({ card: selected, rank: 1 }),
-      game.free(x, y) && game.coins >= B.cards[selected][3],
+      game.free(x, y) && game.coins >= book.cards[selected][3],
     );
     icon(mouse[0], mouse[1], z * 1.3, () => weapon(selected - 1, 0, 0));
   }
@@ -545,14 +545,17 @@ function field() {
 function cardSelect(i) {
   focus = null;
   selected = selected === i ? 0 : i;
-  if (selected && game.coins < B.cards[i][3]) tell("Не хватает монет боя");
+  if (selected && game.coins < book.cards[i][3])
+    tell(tr("Не хватает монет боя"));
 }
 function ability(f) {
   if (f ? game.fart() : game.protect())
     tone(f ? 144 : 520, 0.45, 0.08, f ? 34 : 1180, f ? "sawtooth" : "sine");
   else
     tell(
-      game.running ? "Способность восстанавливается" : "Сначала начни волну",
+      game.running
+        ? tr("Способность восстанавливается")
+        : tr("Сначала начни волну"),
     );
 }
 function advance() {
@@ -570,7 +573,7 @@ function turretMenu(t) {
     panel(x, y, 506, 43);
     btn(x, y, 506, 43, () => {});
     label(
-      B.cards[t.card][1] + "  ·  " + t.rank + "/3",
+      book.cards[t.card][1] + "  ·  " + t.rank + "/3",
       x + 12,
       y + 12,
       10,
@@ -583,10 +586,10 @@ function turretMenu(t) {
     if (!game.improve(t, a)) {
       tell(
         a === "repair" && !game.fixCost(t)
-          ? "Постройка цела"
+          ? tr("Постройка цела")
           : a === "upgrade" && t.rank === 3
-            ? "Максимальный уровень"
-            : "Не хватает монет боя",
+            ? tr("Максимальный уровень")
+            : tr("Не хватает монет боя"),
       );
       return;
     }
@@ -599,7 +602,7 @@ function turretMenu(t) {
     y + 5,
     122,
     32,
-    t.rank === 3 ? "Максимум" : "Улучшить  " + game.upCost(t),
+    t.rank === 3 ? tr("Максимум") : tr("Улучшить  ") + game.upCost(t),
     command("upgrade"),
     t.rank < 3 ? 2 : 4,
     10,
@@ -609,7 +612,7 @@ function turretMenu(t) {
     y + 5,
     110,
     32,
-    "Ремонт  " + game.fixCost(t),
+    tr("Ремонт  ") + game.fixCost(t),
     command("repair"),
     t.hp < t.max ? 5 : 4,
     10,
@@ -619,7 +622,7 @@ function turretMenu(t) {
     y + 5,
     116,
     32,
-    "Продать  +" + floor((t.paid * 0.65 * t.hp) / t.max),
+    tr("Продать  +") + floor((t.paid * 0.65 * t.hp) / t.max),
     command("sell"),
     3,
     10,
@@ -635,13 +638,13 @@ function hud() {
   label(g.hp + "/" + g.maxHP, 42, 24, 11, cream, "left");
   icon(111, 24, 1.56, () => coin(0, 0));
   label(g.coins, 123, 24, 12, gold, "left");
-  label("Волна " + g.wave + "/3", 192, 24, 9.5);
+  label(tr("Волна ") + g.wave + "/3", 192, 24, 9.5);
   const boss = g.units.find((e) => e.i === 7),
     alarm = g.units.find((e) => e.cast > 0);
   panel(M - 121, 8, 242, 35);
   if (boss) {
     label(
-      B.boss[g.n / 5][1] + "   " + Math.ceil(boss.hp) + " / " + boss.life,
+      book.boss[g.n / 5][1] + "   " + Math.ceil(boss.hp) + " / " + boss.life,
       M,
       20,
       11,
@@ -650,7 +653,7 @@ function hud() {
     bar(M - 102, 29, 204, boss.hp / boss.life, "#ff434b");
   } else
     label(
-      "Уровень " + g.n + "   ·   " + B.zones[region + 1][1],
+      tr("Уровень ") + g.n + "   ·   " + book.zones[region + 1][1],
       M,
       24,
       12,
@@ -673,11 +676,11 @@ function hud() {
     panel(M - 117, 45, 234, 26, g.guard > 0 ? 5 : 1);
     label(
       g.guard > 0
-        ? "Щит активен"
-        : (alarm.i === 7 ? B.boss[g.n / 5][2] : "Удар") +
+        ? tr("Щит активен")
+        : (alarm.i === 7 ? book.boss[g.n / 5][2] : tr("Удар")) +
             " · " +
             alarm.cast.toFixed(1) +
-            " с  •  Щит [E]",
+            tr(" с  •  Щит [E]"),
       M,
       57,
       11,
@@ -686,12 +689,12 @@ function hud() {
     panel(M - 160, 47, 320, 24);
     label(
       g.n >= 9
-        ? "Искрогрыз бьёт издалека. Щит [E] защитит постройки"
+        ? tr("Искрогрыз бьёт издалека. Щит [E] защитит постройки")
         : g.n >= 3
-          ? "Крушила ломает постройки. Следи за красным пунктиром"
+          ? tr("Крушила ломает постройки. Следи за красным пунктиром")
           : g.wave > 1
-            ? "Постройки восстановили до 35% прочности"
-            : "Выбери карту внизу и поставь оборону у тропы",
+            ? tr("Постройки восстановили до 35% прочности")
+            : tr("Выбери карту внизу и поставь оборону у тропы"),
       M,
       58,
       9.6,
@@ -719,10 +722,10 @@ function hud() {
         ((mouse[1] - y) / h) * 1080 - 540 / camera.z,
       ),
     );
-    uiButton(x, y + h + 3, w, 24, "Вся карта [C]", () => zoom(1), 0, 10);
+    uiButton(x, y + h + 3, w, 24, tr("Вся карта [C]"), () => zoom(1), 0, 10);
   }
   if (g.chat > 0 && !focus && !selected && camera.z === 1 && !ttl) {
-    const a = jokes[g.speech] || ["А я говорил, домик надо страховать!"];
+    const a = quips[g.speech] || [tr("А я говорил, домик надо страховать!")];
     let x = W - 136,
       y = H - 94;
     panel(x - 126, y, 250, 26);
@@ -740,12 +743,18 @@ function hud() {
     uiButton(x, y + 6, 86, 38, "", () => ability(f), cd > 0 ? 4 : f ? 2 : 5);
     if (f) gas(x + 19, y + 24, 1.55);
     else crest("shield", x + 19, y + 23, 1.62);
-    label(f ? "Пук [F]" : "Щит [E]", x + 55, y + 17, 10);
-    label(cd > 0 ? Math.ceil(cd) + " сек" : "Готов", x + 55, y + 30, 9, gold);
+    label(f ? tr("Пук [F]") : tr("Щит [E]"), x + 55, y + 17, 10);
+    label(
+      cd > 0 ? Math.ceil(cd) + tr(" сек") : tr("Готов"),
+      x + 55,
+      y + 30,
+      9,
+      gold,
+    );
   }
   profile.deck.forEach((i, j) => {
     let x = u + j * d,
-      a = B.cards[i],
+      a = book.cards[i],
       on = selected === i;
     uiButton(
       x,
@@ -759,7 +768,13 @@ function hud() {
     buttons.at(-1).card = i;
     if (on) b(x + 4, y + 3, d - 12, 2, "#ffe560");
     icon(x + 19, y + 24, 1.35, () => weapon(i - 1, 0, 0));
-    label(a[1], x + d / 2 + 12, y + 16, 9.2, on ? cream : "#" + B.colors[a[2]]);
+    label(
+      a[1],
+      x + d / 2 + 12,
+      y + 16,
+      9.2,
+      on ? cream : "#" + book.colors[a[2]],
+    );
     coin(x + d / 2 - 3, y + 30);
     label(a[3], x + d / 2 + 6, y + 30, 10, gold, "left");
   });
@@ -768,7 +783,9 @@ function hud() {
     y + 6,
     126,
     38,
-    g.running ? "Врагов  " + (g.units.length + g.queue.length) : "Начать волну",
+    g.running
+      ? tr("Врагов  ") + (g.units.length + g.queue.length)
+      : tr("Начать волну"),
     advance,
     g.running ? 0 : 2,
     12,
@@ -796,42 +813,44 @@ function overlay() {
   if (mode === "help") {
     if (portrait) return phoneHelp();
     panel(x - 240, y - 167, 480, 334);
-    label("Как играть", x, y - 139, 20, gold);
+    label(tr("Как играть"), x, y - 139, 20, gold);
     const lines = touchUI
       ? [
-          ["Строй", "Нажми карту и место у тропы или перетащи карту."],
-          ["Ремонт", "Нажми на постройку для ремонта и улучшений."],
-          ["Волны", "Нажми «Начать волну». Выдержи три волны."],
-          ["Пук", "Мопс пугает врагов и отбрасывает их."],
-          ["Щит", "Защищает крепость и всю оборону."],
-          ["Пунктир", "Враг целится в постройку. Включи щит!"],
-          ["Камера", "Разведи два пальца для приближения."],
-          ["Обзор", "Перетаскивай поле одним пальцем."],
-          ["Золото", "Выиграй три волны. Монеты боя не переносятся."],
+          [tr("Строй"), tr("Нажми карту и место у тропы или перетащи карту.")],
+          [tr("Ремонт"), tr("Нажми на постройку для ремонта и улучшений.")],
+          [tr("Волны"), tr("Нажми «Начать волну». Выдержи три волны.")],
+          [tr("Пук"), tr("Мопс пугает врагов и отбрасывает их.")],
+          [tr("Щит"), tr("Защищает крепость и всю оборону.")],
+          [tr("Пунктир"), tr("Враг целится в постройку. Включи щит!")],
+          [tr("Камера"), tr("Разведи два пальца для приближения.")],
+          [tr("Обзор"), tr("Перетаскивай поле одним пальцем.")],
+          [tr("Золото"), tr("Выиграй три волны. Монеты боя не переносятся.")],
         ]
       : [
-          ["1 – 4", "Выбери карту и нажми на место у дороги."],
-          ["Мышь", "Нажми на постройку для ремонта или улучшения."],
-          ["Пробел", "Начать волну или поставить бой на паузу."],
-          ["F", "Пук мопса пугает врагов и отбрасывает их."],
-          ["E", "Щит защищает крепость и всю оборону."],
-          ["Пунктир", "Враг целится в постройку. Включи щит!"],
-          ["Камера", "Колесо — зум, перетаскивание или WASD — сдвиг."],
-          ["C  /  F11", "Показать всю карту  /  на весь экран."],
-          ["Золото", "Выиграй три волны. Монеты боя не переносятся."],
+          ["1 – 4", tr("Выбери карту и нажми на место у дороги.")],
+          [tr("Мышь"), tr("Нажми на постройку для ремонта или улучшения.")],
+          [tr("Пробел"), tr("Начать волну или поставить бой на паузу.")],
+          ["F", tr("Пук мопса пугает врагов и отбрасывает их.")],
+          ["E", tr("Щит защищает крепость и всю оборону.")],
+          [tr("Пунктир"), tr("Враг целится в постройку. Включи щит!")],
+          [tr("Камера"), tr("Колесо — зум, перетаскивание или WASD — сдвиг.")],
+          window.gamePortal
+            ? ["C", tr("Показать всю карту.")]
+            : ["C  /  F11", tr("Показать всю карту  /  на весь экран.")],
+          [tr("Золото"), tr("Выиграй три волны. Монеты боя не переносятся.")],
         ];
     lines.forEach(([a, s], i) => {
       label(a, x - 213, y - 104 + i * 24, 11, "#8eeaff", "left");
       label(s, x - 122, y - 104 + i * 24, 11, cream, "left");
     });
-    uiButton(x - 85, y + 116, 170, 34, "Понятно", back, 2, 13);
+    uiButton(x - 85, y + 116, 170, 34, tr("Понятно"), back, 2, 13);
     return;
   }
   const end = mode === "end",
     won = game.over === "won";
   panel(x - 161, y - 123, 322, 246);
   label(
-    end ? (won ? "Победа!" : "Крепость пала") : "Пауза",
+    end ? (won ? tr("Победа!") : tr("Крепость пала")) : tr("Пауза"),
     x,
     y - 94,
     21,
@@ -844,8 +863,8 @@ function overlay() {
     } else puppy(x, y - 59, 1.1);
     label(
       won
-        ? "Уровень " + game.n + "   ·   +" + game.reward + " золота"
-        : "Защити постройки щитом [E]",
+        ? tr("Уровень ") + game.n + "   ·   +" + game.reward + tr(" золота")
+        : tr("Защити постройки щитом [E]"),
       x,
       y - 23,
       13,
@@ -855,26 +874,26 @@ function overlay() {
       y + 1,
       240,
       35,
-      won && game.n < 100 ? "Следующий уровень" : "Ещё раз",
+      won && game.n < 100 ? tr("Следующий уровень") : tr("Ещё раз"),
       () => start(game.n + (won && game.n < 100 ? 1 : 0)),
       2,
       13,
     );
-    uiButton(x - 120, y + 44, 240, 35, "На карту", () => go("map"), 5, 13);
+    uiButton(x - 120, y + 44, 240, 35, tr("На карту"), () => go("map"), 5, 13);
     label(
       won && game.n === 100
-        ? "Все сто уровней пройдены!"
-        : "Лучший результат сохраняется",
+        ? tr("Все сто уровней пройдены!")
+        : tr("Лучший результат сохраняется"),
       x,
       y + 98,
       10,
     );
   } else {
     for (let [i, [t, fn]] of [
-      ["Продолжить", back],
-      ["Настройки", () => openOverlay("settings")],
-      ["Начать заново", () => start(game.n)],
-      ["Выйти на карту", () => go("map")],
+      [tr("Продолжить"), back],
+      [tr("Настройки"), () => openOverlay("settings")],
+      [tr("Начать заново"), () => start(game.n)],
+      [tr("Выйти на карту"), () => go("map")],
     ].entries())
       uiButton(x - 120, y - 64 + i * 43, 240, 37, t, fn, [2, 5, 0, 1][i], 13);
   }
@@ -894,9 +913,12 @@ function render() {
     if (portrait) phoneMenu();
     else {
       topBar(
-        { shop: "Магазин", deck: "Колода", pets: "Мопсы", keep: "Крепость" }[
-          scene
-        ],
+        {
+          shop: tr("Магазин"),
+          deck: tr("Колода"),
+          pets: tr("Мопсы"),
+          keep: tr("Крепость"),
+        }[scene],
       );
       if (scene === "pets") pets();
       else if (scene === "keep") fortress();
@@ -936,7 +958,10 @@ function render() {
   }
 }
 function hit() {
-  return buttons.findLast((a) => inside(a.x, a.y, a.w, a.h));
+  for (let i = buttons.length - 1; i >= 0; i--) {
+    const a = buttons[i];
+    if (inside(a.x, a.y, a.w, a.h)) return a;
+  }
 }
 function point(e) {
   const rect = cv.getBoundingClientRect(),
@@ -949,9 +974,10 @@ function place() {
   if (mouse[1] < (portrait ? 89 : 45) || mouse[1] > H - (portrait ? 126 : 57))
     return;
   if (selected) {
-    if (game.coins < B.cards[selected][3]) return tell("Не хватает монет боя");
+    if (game.coins < book.cards[selected][3])
+      return tell(tr("Не хватает монет боя"));
     if (!game.build(selected, x, y))
-      return tell("Здесь занято или слишком близко к краю");
+      return tell(tr("Здесь занято или слишком близко к краю"));
     tone(180, 0.14, 0.06, 411);
     selected = 0;
   } else if (touchUI) {
@@ -988,6 +1014,7 @@ function touchSpan() {
   return [(x + u) / 2, (y + v) / 2, max(8, hypot(x - u, y - v))];
 }
 cv.onpointerdown = (e) => {
+  if (window.gamePortal?.blocked()) return;
   audio();
   point(e);
   if (e.button === 2) {
@@ -1081,6 +1108,8 @@ cv.onwheel = (e) => {
   }
 };
 window.onkeydown = (e) => {
+  if (window.gamePortal?.blocked() || (window.gamePortal && e.code === "F11"))
+    return;
   const k = e.code;
   if (k === "F11" || k === "Space") e.preventDefault();
   if (e.repeat) return;
@@ -1158,14 +1187,19 @@ function update(dt) {
 }
 function frame(ms) {
   requestAnimationFrame(frame);
+  if (window.gamePortal?.blocked()) return;
   let interval = profile.limit ? 1000 / profile.limit : 0;
   if (ms + 1 < mark) return;
   mark = max(mark + interval, ms + interval * 0.5);
   let dt = min(0.2, (ms - last) / 1000);
   last = ms;
   update(dt);
+  window.gamePortal?.sync();
   render();
 }
-resized();
-render();
+if (window.gamePortal) window.gamePortal.boot();
+else {
+  resized();
+  render();
+}
 requestAnimationFrame(frame);

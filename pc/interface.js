@@ -13,6 +13,7 @@ try {
   );
 } catch {}
 const profile = loadProfile(savedProfile);
+selectLanguage();
 if (touchDevice && savedProfile?.quality == null) {
   profile.quality = 1;
   profile.lights = false;
@@ -49,7 +50,7 @@ let scene = "map",
   last = 0,
   stepAcc = 0;
 const own = (i) => profile.mods.includes(i + 1),
-  defs = B.cards
+  defs = book.cards
     .slice(1)
     .map((a, i) => [
       a[1],
@@ -57,11 +58,12 @@ const own = (i) => profile.mods.includes(i + 1),
       a[4],
       a[5],
       a[6],
-      ["#ffa536", "#ff6941", "#6befff", "#ce85ff"][i] || "#" + B.colors[a[2]],
+      ["#ffa536", "#ff6941", "#6befff", "#ce85ff"][i] ||
+        "#" + book.colors[a[2]],
     ]);
 function save() {
   const data = JSON.stringify(profile);
-  const err = () => tell("Не удалось сохранить прогресс");
+  const err = () => tell(tr("Не удалось сохранить прогресс"));
   try {
     if (window.writeCheckpoint)
       window
@@ -93,7 +95,7 @@ function go(name) {
 }
 function buy(cost, fn) {
   if (cost > profile.gold) {
-    tell("Не хватает золота");
+    tell(tr("Не хватает золота"));
     tone(150, 0.15, 0.05, 62);
     return;
   }
@@ -116,7 +118,7 @@ function shadeColor(hex, k) {
 }
 let previewDog = 0;
 function fur(i) {
-  return "#" + B.pugs[previewDog || profile.dog][i];
+  return "#" + book.pugs[previewDog || profile.dog][i];
 }
 function costume(x, y, z, id) {
   icon(x, y, z, () => {
@@ -268,10 +270,10 @@ function topBar(title) {
   if (scene === "map") {
     panel(10, 10, 153, 35);
     puppy(31, 28, 0.68);
-    label("Мопс на страже", 102, 26, 12.5, cream);
+    label(tr("Мопс на страже"), 102, 26, 12.5, cream);
     btn(10, 10, 153, 35, () => go("pets"));
   } else {
-    uiButton(10, 10, 75, 35, "‹ Карта", () => go("map"), 5, 12);
+    uiButton(10, 10, 75, 35, tr("‹ Карта"), () => go("map"), 5, 12);
     panel(90, 10, 157, 35);
     label(title, 168, 26, 14, gold);
   }
@@ -322,19 +324,23 @@ function resized() {
 }
 function display() {
   if (window.setDisplay)
-    window.setDisplay(full).catch(() => tell("Не удалось изменить режим окна"));
+    window
+      .setDisplay(full)
+      .catch(() => tell(tr("Не удалось изменить режим окна")));
   else if (
     full &&
     !document.fullscreenElement &&
     !document.documentElement.requestFullscreen
   ) {
     full = false;
-    tell("Открой игру с экрана «Домой»");
+    tell(tr("Открой игру с экрана «Домой»"));
   } else if (full && !document.fullscreenElement)
     document.documentElement.requestFullscreen().catch(() => {
       full = false;
       tell(
-        touchUI ? "Открой игру с экрана «Домой»" : "В браузере используй F11",
+        touchUI
+          ? tr("Открой игру с экрана «Домой»")
+          : tr("В браузере используй F11"),
       );
     });
   else if (!full && document.fullscreenElement) document.exitFullscreen();
@@ -354,14 +360,17 @@ function options() {
   let u = W / 2 - 178,
     v = H / 2 - 177;
   if (!portrait) panel(u, v, 356, 354);
-  if (!portrait) label("Настройки", W / 2, v + 21, 17, gold);
+  if (!portrait) {
+    label(tr("Настройки"), u + 24, v + 21, 17, gold, "left");
+    languageButtons(u + 252, v + 7, 42, 29);
+  }
   const rows = [
-    ["Режим экрана", full ? "Весь экран" : "Оконный", changeFull],
+    [tr("Режим экрана"), full ? tr("Весь экран") : tr("Оконный"), changeFull],
     [
-      "Разрешение",
+      tr("Разрешение"),
       profile.res
         ? cv.width + " × " + cv.height
-        : "Авто · " + cv.width + " × " + cv.height,
+        : tr("Авто · ") + cv.width + " × " + cv.height,
       (d) => {
         const opts = [0, 720, 900, 1080, 1440, 2160];
         profile.res =
@@ -370,8 +379,8 @@ function options() {
       },
     ],
     [
-      "Графика",
-      gradeNames[profile.quality],
+      tr("Графика"),
+      tr(gradeNames[profile.quality]),
       (d) => {
         profile.quality = (profile.quality + d + 4) % 4;
         profile.lights = profile.quality >= 2;
@@ -381,16 +390,16 @@ function options() {
       },
     ],
     [
-      "Частота кадров",
-      profile.limit ? profile.limit + " FPS" : "Без лимита",
+      tr("Частота кадров"),
+      profile.limit ? profile.limit + " FPS" : tr("Без лимита"),
       (d) => {
         let a = [30, 60, 90, 120, 144, 0];
         profile.limit = a[(a.indexOf(profile.limit) + d + a.length) % a.length];
       },
     ],
     [
-      "Освещение",
-      profile.lights ? "Вкл." : "Выкл.",
+      tr("Освещение"),
+      profile.lights ? tr("Вкл.") : tr("Выкл."),
       () => {
         profile.lights = !profile.lights;
         stampSky = "";
@@ -398,16 +407,22 @@ function options() {
       },
     ],
     [
-      "Частицы и погода",
-      profile.particles ? "Вкл." : "Выкл.",
+      tr("Частицы и погода"),
+      profile.particles ? tr("Вкл.") : tr("Выкл."),
       () => (profile.particles = !profile.particles),
     ],
-    ["Звук", sound ? "Вкл." : "Выкл.", () => (profile.sound = sound = !sound)],
+    [
+      tr("Звук"),
+      sound ? tr("Вкл.") : tr("Выкл."),
+      () => (profile.sound = sound = !sound),
+    ],
   ];
+  if (window.gamePortal) rows.shift();
   if (portrait) {
     v = H / 2 - 254;
     panel(u - 15, v, 386, 508);
-    label("Настройки", W / 2, v + 28, 20, gold);
+    label(tr("Настройки"), u + 5, v + 28, 20, gold, "left");
+    languageButtons(u + 244, v + 8, 55, 40);
     rows.forEach(([name, val, fn], i) => {
       const y = v + 55 + 52 * i;
       box(u - 4, y, 364, 48, i % 2 ? "#251c30" : "#392a40");
@@ -433,7 +448,7 @@ function options() {
       v + 438,
       220,
       51,
-      "Готово",
+      tr("Готово"),
       () => (mode = oldMode),
       2,
       17,
@@ -461,9 +476,11 @@ function options() {
       );
   });
   label(
-    touchUI
-      ? "На телефоне можно играть в обеих ориентациях."
-      : "Пропорции подстраиваются под окно. F11 — весь экран.",
+    window.gamePortal
+      ? tr("Размер игры подстраивается под экран.")
+      : touchUI
+        ? tr("На телефоне можно играть в обеих ориентациях.")
+        : tr("Пропорции подстраиваются под окно. F11 — весь экран."),
     W / 2,
     v + 296,
     9,
@@ -474,14 +491,14 @@ function options() {
     v + 310,
     156,
     32,
-    "Готово",
+    tr("Готово"),
     () => (mode = oldMode),
     2,
     13,
   );
 }
 function cardArt(i, x, y, z) {
-  const col = "#" + B.colors[B.cards[i][2]];
+  const col = "#" + book.colors[book.cards[i][2]];
   el(x, y, 17 * z, 15 * z, "#171020");
   glow(x, y, 20 * z, col, 0.32);
   icon(x, y, z * 1.64, () => weapon(i - 1, 0, 0));
@@ -490,7 +507,7 @@ function swapSlot(i, k) {
   if (swap) {
     profile.deck[k] = swap;
     save();
-    tell("Колода обновлена");
+    tell(tr("Колода обновлена"));
     swap = 0;
   } else {
     choice = i;
@@ -498,7 +515,7 @@ function swapSlot(i, k) {
   }
 }
 function stock(i) {
-  const a = fort ? B.talents[i] : B.cards[i];
+  const a = fort ? book.talents[i] : book.cards[i];
   return {
     a,
     have: (fort ? profile.mods : profile.cards).includes(i),
@@ -513,7 +530,7 @@ function shop() {
     v = round(H / 2) - 139;
   if (deck) {
     label(
-      swap ? "Выбери карту для замены" : "Боевая колода",
+      swap ? tr("Выбери карту для замены") : tr("Боевая колода"),
       W / 2,
       v - 6,
       12,
@@ -524,8 +541,8 @@ function shop() {
         y = v + 5;
       panel(x, y, 141, 45, swap ? 3 : 0);
       cardArt(i, x + 22, y + 22, 0.96);
-      label(B.cards[i][1], x + 89, y + 14, 11);
-      label(k + 1 + "   •   " + B.cards[i][3], x + 88, y + 30, 10, gold);
+      label(book.cards[i][1], x + 89, y + 14, 11);
+      label(k + 1 + "   •   " + book.cards[i][3], x + 88, y + 30, 10, gold);
       btn(x, y, 141, 45, () => swapSlot(i, k));
     });
   } else {
@@ -534,7 +551,7 @@ function shop() {
       v + 1,
       211,
       35,
-      "Карты обороны",
+      tr("Карты обороны"),
       () => {
         fort = false;
         choice = 1;
@@ -549,7 +566,7 @@ function shop() {
       v + 1,
       211,
       35,
-      "Защита ворот",
+      tr("Защита ворот"),
       () => {
         fort = true;
         choice = 1;
@@ -566,27 +583,27 @@ function shop() {
     let x = u + (j % cols) * w,
       y = top + floor(j / cols) * 81,
       i = fort ? j + 1 : j + 1 + page * 10;
-    const a = fort ? B.talents[i] : B.cards[i],
+    const a = fort ? book.talents[i] : book.cards[i],
       have = (fort ? profile.mods : profile.cards).includes(i),
       req = fort ? a[2] : required(i),
       cost = fort ? a[3] : price(i);
     panel(x, y, w - 5, 77, i === choice ? 3 : 0);
     box(x + 5, y + 5, w - 15, 64, i === choice ? "#653d2f" : "#30253f");
-    const col = fort ? "#ffd371" : "#" + B.colors[a[2]];
+    const col = fort ? "#ffd371" : "#" + book.colors[a[2]];
     b(x + 6, y + 5, w - 17, 2, col);
     label(a[1], x + w / 2 - 3, y + 15, 11);
     if (fort) modIcon(i - 1, x + w / 2, y + 37, 1.52);
     else cardArt(i, x + w / 2 - 3, y + 36, 0.91);
     label(
       profile.level < req
-        ? "Ур. " + req
+        ? tr("Ур. ") + req
         : !fort && profile.deck.includes(i)
-          ? "В колоде"
+          ? tr("В колоде")
           : have
             ? fort
-              ? "Установлено"
-              : "Куплено"
-            : cost + " зол.",
+              ? tr("Установлено")
+              : tr("Куплено")
+            : cost + tr(" зол."),
       x + w / 2 - 3,
       y + 60,
       9.8,
@@ -614,11 +631,11 @@ function shop() {
         10,
       );
   const i = choice,
-    a = fort ? B.talents[i] : B.cards[i];
+    a = fort ? book.talents[i] : book.cards[i];
   const y = v + 244;
   panel(u, y, 668, 80);
   label(
-    fort ? a[1] : a[1] + "  ·  " + B.ranks[a[2]] + "  ·  " + a[9],
+    fort ? a[1] : a[1] + "  ·  " + book.ranks[a[2]] + "  ·  " + a[9],
     u + 16,
     y + 15,
     12,
@@ -628,10 +645,10 @@ function shop() {
   label(
     fort
       ? a[4]
-      : B.effects[i] +
-          " • Каждый " +
+      : book.effects[i] +
+          tr(" • Каждый ") +
           (a[7] - (profile.dog === 8 ? 1 : 0)) +
-          "-й удар",
+          tr("-й удар"),
     u + 16,
     y + 35,
     10,
@@ -640,12 +657,12 @@ function shop() {
   );
   label(
     fort
-      ? "Остаётся у ворот во всех боях"
-      : "Урон " +
+      ? tr("Остаётся у ворот во всех боях")
+      : tr("Урон ") +
           a[5] +
-          "    Дальность " +
+          tr("    Дальность ") +
           round(a[4] * (profile.dog === 7 ? 1.1 : 1)) +
-          "    Цена в бою " +
+          tr("    Цена в бою ") +
           a[3],
     u + 16,
     y + 55,
@@ -665,21 +682,21 @@ function buyCardButton(x, y, w, h, size) {
     w,
     h,
     swap
-      ? "Выбери слот"
+      ? tr("Выбери слот")
       : eq
-        ? "В колоде"
+        ? tr("В колоде")
         : fort && owned
-          ? "Установлено"
+          ? tr("Установлено")
           : profile.level < need
-            ? "С уровня " + need
+            ? tr("С уровня ") + need
             : owned
-              ? "В колоду"
-              : "Купить за " + cost,
+              ? tr("В колоду")
+              : tr("Купить за ") + cost,
     () => {
       if (inactive) return;
       const after = () => {
         if (fort) {
-          tell("Защита установлена");
+          tell(tr("Защита установлена"));
           return;
         }
         scene = "deck";
@@ -698,7 +715,7 @@ function buyCardButton(x, y, w, h, size) {
 }
 function chooseDog(i) {
   const owned = profile.dogs.includes(i);
-  buy(owned ? 0 : B.pugs[i][2], () => {
+  buy(owned ? 0 : book.pugs[i][2], () => {
     if (!owned) profile.dogs.push(i);
     profile.dog = i;
   });
@@ -707,7 +724,7 @@ function pets() {
   const u = W / 2 - 334,
     v = H / 2 - 135,
     i = choice,
-    d = B.pugs[i];
+    d = book.pugs[i];
   panel(u, v, 222, 318);
   label(d[1], u + 111, v + 26, 19, gold);
   glow(u + 111, v + 122, 91, "#ffb23d", 0.36);
@@ -719,12 +736,16 @@ function pets() {
     v + 254,
     188,
     39,
-    i === profile.dog ? "На страже" : owned ? "Выбрать" : "Купить за " + d[2],
+    i === profile.dog
+      ? tr("На страже")
+      : owned
+        ? tr("Выбрать")
+        : tr("Купить за ") + d[2],
     () => chooseDog(i),
     i === profile.dog ? 5 : 2,
     13,
   );
-  B.pugs.slice(1).forEach((a, j) => {
+  book.pugs.slice(1).forEach((a, j) => {
     let x = u + 237 + (j % 4) * 109,
       y = v + floor(j / 4) * 87;
     panel(x, y, 103, 82, i === j + 1 ? 3 : 0);
@@ -734,12 +755,12 @@ function pets() {
   });
   for (let k = 0; k < 2; k++) {
     let y = v + 183 + 71 * k;
-    label(k ? "Цвет шарфа" : "Головной убор", u + 451, y, 12, gold);
+    label(k ? tr("Цвет шарфа") : tr("Головной убор"), u + 451, y, 12, gold);
     for (let j = 1; j <= 7; j++) {
       let x = u + 237 + (j - 1) * 62,
         key = k ? "scarf" : "hat";
       panel(x, y + 14, 57, 48, profile[key] === j ? 3 : 0);
-      if (k) box(x + 7, y + 20, 43, 31, "#" + B.scarves[j]);
+      if (k) box(x + 7, y + 20, 43, 31, "#" + book.scarves[j]);
       else puppy(x + 28, y + 38, 0.66, i, j);
       btn(x, y + 14, 57, 48, () => {
         profile[key] = j;
@@ -752,7 +773,7 @@ function fortress() {
   const u = W / 2 - 335,
     v = H / 2 - 136;
   panel(u, v, 237, 321);
-  label(B.skins[choice][1], u + 118, v + 24, 17, gold);
+  label(book.skins[choice][1], u + 118, v + 24, 17, gold);
   glow(u + 118, v + 134, 102, "#559eff", 0.39);
   const id = profile.skin;
   profile.skin = choice;
@@ -765,17 +786,17 @@ function fortress() {
   profile.skin = id;
   keep = profile.rank + 1;
   building = false;
-  label("Облик не меняет силу крепости", u + 118, v + 237, 10);
+  label(tr("Облик не меняет силу крепости"), u + 118, v + 237, 10);
   uiButton(
     u + 19,
     v + 262,
     199,
     39,
     choice === id
-      ? "Выбрано"
+      ? tr("Выбрано")
       : choice > keep
-        ? "Ещё закрыто"
-        : "Применить облик",
+        ? tr("Ещё закрыто")
+        : tr("Применить облик"),
     () => {
       if (choice <= keep) {
         profile.skin = choice;
@@ -798,7 +819,7 @@ function fortress() {
     building = false;
     profile.skin = id;
     label(
-      i - 1 + " · " + B.skins[i][1],
+      i - 1 + " · " + book.skins[i][1],
       x + 50,
       y + 51,
       9,
@@ -811,7 +832,7 @@ function fortress() {
     k = profile.rank;
   panel(x, y, 418, 111);
   label(
-    "Улучшения  " + k + " / 10     •     Здоровье  " + (100 + k * 14),
+    tr("Улучшения  ") + k + tr(" / 10     •     Здоровье  ") + (100 + k * 14),
     x + 209,
     y + 18,
     13,
@@ -819,8 +840,8 @@ function fortress() {
   );
   label(
     k === 10
-      ? "Крепость полностью улучшена"
-      : "+14 здоровья    +10 урона    +9 дальности    Новый облик",
+      ? tr("Крепость полностью улучшена")
+      : tr("+14 здоровья    +10 урона    +9 дальности    Новый облик"),
     x + 209,
     y + 41,
     10,
@@ -836,10 +857,10 @@ function upgradeButton(x, y, w, h, size) {
     w,
     h,
     k === 10
-      ? "Максимум"
+      ? tr("Максимум")
       : locked
-        ? "С уровня " + (k * 5 + 1)
-        : "Улучшить за " + rankCost(k),
+        ? tr("С уровня ") + (k * 5 + 1)
+        : tr("Улучшить за ") + rankCost(k),
     () => {
       if (!locked && k < 10)
         buy(rankCost(k), () => {
