@@ -2,9 +2,12 @@
   "name": "MopsDefense",
   "tree": {
     "$className": "DataModel",
+    "ServerStorage": {"Scenery": {"$path":"src/scenery"}},
     "Workspace": {"$className": "Workspace", "$properties": {"Gravity":196.2}},
     "ReplicatedStorage": {
+      "Islands":{"$path":"src/islands"},
       "Pug": {"$path": "src/shared"},
+      "PugScenery": {"$className":"RemoteFunction"},
       "PugEvent": {"$className":"RemoteEvent"}
     },
     "ServerScriptService": {"Game": {"$path":"src/server"}},

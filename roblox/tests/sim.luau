@@ -63,6 +63,9 @@ for n = 1, 100 do
 		local time = 0
 		while b.over == "" and time < 420 do
 			if not b.running then
+				for i, t in ipairs(b.towers) do
+					if t.hp < t.max * 0.6 then act("repair", i) end
+				end
 				buy()
 				act("launch")
 			end
@@ -74,6 +77,7 @@ for n = 1, 100 do
 					bossHP = e.hp
 					bossDist = e.s / b.len
 				end
+				if e.target and e.wind < 0.35 and (not B.isBoss(n) or b.wave < 3) then act("guard") end
 				if e.cast > 0.1 and e.cast < 1.8 and b.shieldCD <= 0 then act("guard") end
 			end
 			if b.gas <= 0 and (#b.units >= 9 or boss) then act("gas") end

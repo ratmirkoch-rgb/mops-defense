@@ -111,15 +111,7 @@ function phoneHeader() {
     cream,
     "left",
   );
-  icon(W - 242, H - 36, 1.7, () => coin(0, 0));
-  label(
-    "+" + floor(reward(level) * (profile.stars[level - 1] ? 0.22 : 1)),
-    W - 225,
-    H - 36,
-    15,
-    gold,
-    "left",
-  );
+  nightButton(W - 279, H - 60, 106, 47);
   uiButton(
     W - 167,
     H - 60,
@@ -142,7 +134,7 @@ function phoneHud() {
   label(g.hp + "/" + g.maxHP, 39, 27, 13, cream, "left");
   icon(122, 27, 1.6, () => coin(0, 0));
   label(g.coins, 137, 27, 14, gold, "left");
-  label(tr("Волна ") + g.wave + "/3", W - 201, 27, 12);
+  label(tr("Волна ") + g.wave + (g.zombie ? "/5" : "/3"), W - 201, 27, 12);
   uiButton(
     W - 147,
     5,
@@ -162,14 +154,22 @@ function phoneHud() {
       ? tr("Щит активен")
       : tr("Удар через ") + cast.cast.toFixed(1) + tr(" с   •   Включи щит")
     : boss
-      ? book.boss[g.n / 5][1] + "   " + Math.ceil(boss.hp) + " / " + boss.life
-      : selected
-        ? tr("Коснись поля для постройки")
-        : !g.running && !g.towers.length
-          ? tr("Выбери карту внизу и коснись места у тропы")
-          : g.running
-            ? tr("Уровень ") + g.n + "   ·   " + book.zones[region + 1][1]
-            : tr("Расставь оборону и начни волну");
+      ? (g.zombie ? tr("Титан") : book.boss[g.n / 5][1]) +
+        "   " +
+        Math.ceil(boss.hp) +
+        " / " +
+        boss.life
+      : g.zombie
+        ? selected || !g.running
+          ? nightHint(selected)
+          : book.sectors[g.sector][0]
+        : selected
+          ? tr("Коснись поля для постройки")
+          : !g.running && !g.towers.length
+            ? tr("Выбери карту внизу и коснись места у тропы")
+            : g.running
+              ? tr("Уровень ") + g.n + "   ·   " + book.zones[region + 1][1]
+              : tr("Расставь оборону и начни волну");
   panel(6, 53, W - 12, 36, cast && g.guard <= 0 ? 1 : 0);
   label(title, M, boss ? 65 : 70, 13, cast ? cream : gold);
   if (boss) bar(M - 142, 76, 284, boss.hp / boss.life, "#ff4740");
@@ -178,8 +178,8 @@ function phoneHud() {
   const y = H - 126,
     d = (W - 12) / 4;
   btn(0, y, W, 126, () => {});
-  profile.deck.forEach((card, j) => {
-    const a = book.cards[card],
+  g.p.deck.forEach((card, j) => {
+    const a = fieldCards()[card],
       x = 7 + j * d;
     uiButton(
       x,
@@ -191,7 +191,7 @@ function phoneHud() {
       selected === card ? 3 : g.coins < a[3] ? 4 : 0,
     );
     buttons.at(-1).card = card;
-    icon(x + 25, y + 21, 1.69, () => weapon(card - 1, 0, 0));
+    gunIcon(card, x + 25, y + 21, 1.69);
     coin(x + d - 49, y + 21);
     label(a[3], x + d - 28, y + 21, 13, gold);
     label(a[1], x + d / 2 - 2, y + 46, 13, cream);
@@ -208,9 +208,15 @@ function phoneHud() {
       () => ability(gasButton),
       cd > 0 ? 4 : gasButton ? 2 : 5,
     );
-    if (gasButton) gas(x + 23, H - 35, 1.95);
+    if (gasButton && g.zombie) icon(x + 20, H - 23, 0.91, ranger);
+    else if (gasButton) gas(x + 23, H - 35, 1.95);
     else crest("shield", x + 23, H - 35, 1.95);
-    label(gasButton ? tr("Пук") : tr("Щит"), x + 66, H - 44, 14);
+    label(
+      gasButton ? (g.zombie ? tr("Налёт") : tr("Пук")) : tr("Щит"),
+      x + 66,
+      H - 44,
+      14,
+    );
     label(
       cd > 0 ? Math.ceil(cd) + tr(" с") : tr("Готов"),
       x + 66,
@@ -232,7 +238,7 @@ function phoneHud() {
     17,
   );
   if (focus) turretMenu(focus);
-  else if (g.chat > 0 && !selected && !ttl && camera.z === 1) {
+  else if (!g.zombie && g.chat > 0 && !selected && !ttl && camera.z === 1) {
     const lines = quips[g.speech] || [tr("Мою будку задели!")];
     panel(M - 174, H - 185, 348, 38);
     puppy(M - 153, H - 167, 0.65);
@@ -249,7 +255,7 @@ function phoneTurret(t, command) {
   panel(7, y, W - 14, 96);
   btn(7, y, W - 14, 96, () => {});
   label(
-    book.cards[t.card][1] + "  ·  " + t.rank + "/3",
+    fieldCards()[t.card][1] + "  ·  " + t.rank + "/3",
     24,
     y + 22,
     15,

@@ -20,7 +20,7 @@ const { chromium } = require("playwright"),
     );
     await page.evaluate("document.fonts.ready");
     const run = (js) => page.evaluate(js);
-    await run("profile.level=100;render()");
+    await run("logoTime=0;profile.level=100;render()");
     for (let j = 0; j < 10; j++) {
       await page.mouse.click(448 + 60 * j, 646);
       await run("render()");

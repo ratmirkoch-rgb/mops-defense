@@ -143,97 +143,14 @@ function A.dog(x, y, s, id, hat, scarf)
 		r(x - 3 * s, b + 3 * s, 7 * s, s, gold)
 	end
 end
-local patterns = {
-	"...#.../..###../g..g..g/.ggggg./..wgw../...g.../..ggg..",
-	".....gg/....gwg/...gs../..gs.../.ggggg./.s...s./gg...gg",
-	"...w.../..wgg../.wgggg./.ggggg./..ggg../.ssgss./..sss..",
-	"...g.../..gg.../.ggggg./...gg../..gg.../..g..../.g.....",
-	"..sss../...w.../..swg../.swwgg./.ggggg./.sgggs./..sss..",
-	".....gg/....gsg/...gs../..gs.../.gsg.../gss..../ss.....",
-	".ggggg./g....gg/..gggg./.gg..../..ggg../...gg../...g...",
-	"...g.../.g.gg../.gggg.g/gggwggg/ggwwwgg/.gwwgg./..ggg..",
-	"...g.../..gwg../.gwwgg./ggwgggg/.ggggg./..ggg../...g...",
-	".....gg/...ggg./..gggg./.ggwg../gwwgg../gwgg.../.gg....",
-	".s...s./s.ggg.s/.gwggg./.gggsg./.ggsgg./s.ggg.s/.s...s.",
-	"..sss../.sgggs./sgwwggs/sgggsss/.sggs../..s.sgs/.ss.sss",
-	"..ggg../.gwwwg./.sssss./ggsgsgg/gggsggg/.sssss./..ggg..",
-	"....ggs/...ggws/..ggs../.ggs.../.ggs.../..ggs../...gggs",
-	"...w.../..ggg../.gwggg./.gwggg./sgggggs/sssssss/...g...",
-	".s...s./s.ggg.s/.sgggs./ssgwgss/.sgggs./s.ggg.s/s.....s",
-	"...g.../.wgggg./..sws../g..g..g/.ggwg../ssgggss/.sssss.",
-	"...wgg./..wgg../.wggggg/..ssgg./...gg../..gg.../.g.....",
-	"...w.../g.ggg../g.ggg.g/ggggg.g/..ggggg/..ggg../..sss..",
-	"..sss../.s.g.s./.sgggs./.sgwgs./.sgggs./.sssss./...s...",
-	"g..w..g/g.ggg.g/gggwggg/.ggggg./..sgs../.ggggg./.g.s.g.",
-	"..ggg../.gwggs./gwgggss/.gwggs./.sgggs./..sgs../...s...",
-	"g..g..g/.sgggs./.gwwwg./ggwwwgg/.gwwwg./.sgggs./g..g..g",
-	"......./..ggg.s/.gwggss/.ggssg./.ssggg./s.ggg../.......",
-	".ggggg./g....sg/..gggs./.g..sg./...gg../..gg.../.g.....",
-	".....wg/....wgg/...wgg./.gggg.g/gwwgg../gwggg../.ggg...",
-	"..ggg../.gssgg./gs..ssg/gs.g.sg/gs..ssg/.ggssg./..ggg..",
-	"ggggggg/.swwws./..sws../...g.../..sgs../.sgggs./ggggggg",
-	".g...g./..gwg../.ggwgg./gwwwwwg/.ggwgg./..gwg../.g...g.",
-	"..gggg./.ggss../ggss.../ggs...w/ggss.../.ggss../..gggg.",
-}
 function A.weapon(i, x, y, s)
-	if i <= 10 then
-		A.draw("card" .. i, x, y, s * 0.57)
-		return
-	end
-	local c = B.colors[B.cards[i][2]]
-	local k = ({
-		"F7AC43",
-		"90A1BE",
-		"47EAFA",
-		"DC7BFF",
-		"96E652",
-		"E39053",
-		"58F1C7",
-		"FF6135",
-		"DF7AEB",
-		"FFA13B",
-		"8FE867",
-		"8AD93E",
-		"FFC531",
-		"FF9159",
-		"FFDD4B",
-		"E65CC3",
-		"58DEEF",
-		"FFC132",
-		"59DC90",
-		"FF934A",
-		"FF6534",
-		"46E2FF",
-		"FFB72D",
-		"FFB266",
-		"46BFFF",
-		"FF5042",
-		"B668FF",
-		"5EE3E6",
-		"FE74CC",
-		"CE7AFA",
-	})[i]
-	if i > 20 then
-		for _, j in ipairs({ -1, 1 }) do
-			r(x + j * 4.5 * s, y - s, s, 2 * s, c)
-			r(x + j * 5 * s, y - 1.5 * s, s * 2, s, c)
-		end
-	end
-	local x0, y0 = x - 3.5 * s, y - 3.5 * s
-	for _, d in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
-		sprite(patterns[i], x0 + d[1] * s * 0.37, y0 + d[2] * s * 0.37, s, { g = ink, s = ink, w = ink })
-	end
-	sprite(patterns[i], x0, y0, s, { g = k, s = c, w = white })
-	local j = 0
-	for row in patterns[i]:gmatch("[^/]+") do
-		for n = 1, #row do
-			if row:sub(n, n) ~= "." then
-				r(x0 + (n - 1) * s, y0 + j * s, s, s * 0.26, white, 0.53)
-				r(x0 + (n - 1) * s, y0 + (j + 0.69) * s, s, s * 0.31, ink, 0.63)
-			end
-		end
-		j += 1
-	end
+	A.draw("card" .. i, x, y, s * 0.57)
+end
+function A.fallen(i, id, x, y, s, boss, f)
+	local img = P.library[if i == 7 then "chief" .. boss else "down" .. i]
+	local size = if i == 7 then 1.6 * s else s
+	local w, h = img.w * size, img.h * size * (0.86 - f * 0.38)
+	image(img, x - w * 0.5 + math.sin(id) * f * 9 * s, y - h * 0.55 - 9 * math.sin(math.pi * f), w, h)
 end
 function A.ally(i, x, y, s)
 	A.draw("guard" .. i, x, y - s * 5, s * (if i == 3 then 0.48 else 0.6))

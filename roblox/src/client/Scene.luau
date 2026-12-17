@@ -100,6 +100,33 @@ local function pool(r, o, x, y)
 		r(x + i * 23 - 1, y + i * 6 - 2, 3, 2, "FFE7B9")
 	end
 end
+function S.night(path, sector)
+	local img, r, o, stamp, R = painter(640, 360, 374)
+	r(0, 0, 640, 360, if sector == 2 then "5D8299" elseif sector == 3 then "915F42" else "273A44")
+	for j = 1, 1300 do
+		r(R(640), R(360), 2 + R(8), 2, if j % 2 == 0 then "44585E" else "1C2937")
+	end
+	for j, col in ipairs({ "1C2939", "869190", "53596B" }) do
+		for d = 0, path[#path].d, 10 do
+			local x, y = B.pos(path, d)
+			o(x / 3, y / 3, 23 - j * 2, 23 - j * 2, col)
+		end
+	end
+	for d = 0, path[#path].d, 47 do
+		local x, y = B.pos(path, d)
+		r(x / 3, y / 3, 6, 2, "F2C460")
+	end
+	for j, pt in ipairs(B.sites[sector or 1]) do
+		local x, y = pt[1] / 3, pt[2] / 3
+		local w = if j < 4 then 51 else 27
+		r(x - w / 2, y - w * 0.62, w, w * 0.7, "182333")
+		r(x - w / 2, y - w * 0.62, w, w * 0.32, "57616D")
+		for k = 0, 2 do
+			r(x - w / 2 + 3 + k * w * 0.31, y - w * 0.22, 4, 4, "F99948")
+		end
+	end
+	return img
+end
 function S.field(n, path)
 	local w, h = 896, 504
 	local scale = w / 1920
@@ -148,11 +175,14 @@ function S.field(n, path)
 			end
 		end
 	end
-	local pathColors = { mix(grass, a[5], 0.14), mix(grass, a[5], 0.47), edge, mix(road, a[8], 0.37), mix(
+	local pathColors = {
+		mix(grass, a[5], 0.14),
+		mix(grass, a[5], 0.47),
+		edge,
+		mix(road, a[8], 0.37),
+		mix(road, a[8], 0.14),
 		road,
-		a[8],
-		0.14
-	), road }
+	}
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do
 			local i = y * w + x
@@ -275,6 +305,27 @@ function S.field(n, path)
 			if (v < 180 or v > 344 or i == 0) and clear(w - i * 15, v, 41) then tree(w - i * 15 - R(10), v) end
 		end
 	end
+	-- Protect buildings while the detailed landscape loads. Checking trunk
+	-- points alone would leave the roof or a nearby fence inside a canopy.
+	local footprints = {}
+	for _, o in ipairs(objects) do
+		local k, x, y = o[1], o[2], o[3]
+		if k == "mill" then
+			table.insert(footprints, { x - 25, y - 50, x + 25, y + 6 })
+		elseif k == "house" then
+			table.insert(footprints, { x - 16, y - 30, x + 16, y + 5 })
+		elseif k == "fence" then
+			table.insert(footprints, { x - 22, y - 14, x + 26, y + 4 })
+		end
+	end
+	local function hitsBuilding(x, y, s)
+		for _, box in ipairs(footprints) do
+			if x + 28 * s >= box[1] and x - 28 * s <= box[3] and y + 5 * s >= box[2] and y - 52 * s <= box[4] then
+				return true
+			end
+		end
+		return false
+	end
 	table.sort(objects, function(k, l)
 		return k[3] < l[3]
 	end)
@@ -291,6 +342,7 @@ function S.field(n, path)
 				r(x + j, y - 13, 5, 2, "FFD388")
 			end
 		else
+			if k ~= "mill" and hitsBuilding(x, y, s) then continue end
 			o(x + 5, y, 20 * s, 6 * s, dark)
 			o(x + 2, y - 1, 13 * s, 4 * s, a[5])
 			stamp(k, x, y, s)

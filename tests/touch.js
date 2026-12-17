@@ -159,3 +159,34 @@ for (const [w, height] of [
 console.log(
   "PASS: map, 100 markers, menus, tap, drag, pinch, abilities, rotation, pause",
 );
+
+for (const [w, height] of [
+  [390, 844],
+  [844, 390],
+]) {
+  resize(w, height);
+  run('go("map");render()');
+  const tapButton = (query) =>
+    tap(
+      ...run(
+        "(()=>{const q=buttons.find(b=>" +
+          query +
+          ");return [q.x+q.w/2,q.y+q.h/2]})()",
+      ),
+    );
+  const before = run("JSON.stringify(profile)");
+  tapButton("b.zombie");
+  assert.equal(run("scene"), "hq");
+  tapButton('b.watch==="deploy"');
+  assert.ok(run("game.zombie&&game.coins===260"));
+  tapButton("b.card===1");
+  tap(...run("screenPoint(270,350)"));
+  tapButton("b.card===4");
+  tap(...run("screenPoint(412,603)"));
+  assert.ok(run("game.towers.length===2&&game.coins===150"));
+  run("advance();for(let j=0;j<20;j++)update(.05);render()");
+  shot("night" + w);
+  run('mode="pause";render();back();go("map");render()');
+  assert.equal(run("JSON.stringify(profile)"), before);
+}
+console.log("PASS: zombie button and placement in portrait and landscape");

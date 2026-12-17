@@ -46,7 +46,9 @@ function sprite(data, x, y, p, z = 1) {
     }),
   );
 }
+let sceneryPlan;
 function terrain() {
+  if(game.zombie)return nightTerrain();
   seed = 457 + game.n * 97;
   c = ground.getContext("2d");
   const width = round(W * 1.25),
@@ -192,25 +194,77 @@ function terrain() {
       b(x - 3, y - 11, 2, 5, "#943e22");
     }
   }
-  c.save();
-  c.translate(0, round(223 * (fy - 1)));
-  pond();
-  c.restore();
-  for (let [x, y] of [
-    [197, 145],
-    [770, -127],
-    [715, 195],
-    [515, -76],
-  ]) {
-    x = round((x + 29) * fx - 29);
-    y = round((y + 213) * fy - 213);
-    if (!clearing((x + 29) / fx / 0.46875, (y + 213) / fy / 0.46875, 172))
-      continue;
-    c.save();
-    c.translate(x, y);
-    pond();
-    c.restore();
+  // Plan the entire scene in ground pixels. Road occupancy is a summed-area
+  // table, so a footprint test covers every pixel, including winding bends.
+  const stride=width+1, coverage=new Uint32Array(stride*(height+1));
+  for(let y=0;y<height;y++) {
+    let count=0;
+    for(let x=0;x<width;x++) {
+      if(road[y*width+x]<25) count++;
+      coverage[(y+1)*stride+x+1]=count+coverage[y*stride+x+1];
+    }
   }
+  const clipsRoad=([l,t,r,d])=>{
+    l=clamp(floor(l),0,width);r=clamp(Math.ceil(r+1),0,width);
+    t=clamp(floor(t),0,height)*stride;d=clamp(Math.ceil(d+1),0,height)*stride;
+    return coverage[d+r]+coverage[t+l]>coverage[t+r]+coverage[d+l];
+  };
+  const overlaps=(a,b,gap=2)=>a[0]<=b[2]+gap&&a[2]>=b[0]-gap&&a[1]<=b[3]+gap&&a[3]>=b[1]-gap;
+  const [gx,gy]=plane(1750,560);
+  const gate=[gx*width/1920-110,gy*height/1080-124,gx*width/1920+81,gy*height/1080+64];
+  const plots=[],forest=[];
+  const busy=(box)=>overlaps(box,gate)||clipsRoad(box)||plots.some(p=>overlaps(box,p.box));
+  const place=(kind,x,y,ext,reach=54,scale=1)=>{
+    for(let i=0;i<82;i++){
+      const radius=reach*Math.sqrt(i/81),theta=i*2.39996+game.n;
+      const u=round(x+cos(theta)*radius),v=round(y+sin(theta)*radius);
+      const box=[u-ext[0],v-ext[1],u+ext[2],v+ext[3]];
+      if(box[0]<8||box[2]>width-9||box[1]<height*.095||box[3]>height*.85||busy(box)) continue;
+      const site={kind,x:u,y:v,box,scale};
+      plots.push(site);return site;
+    }
+  };
+  const targets=(kind,coords,size,reach,count,scale=1)=>{
+    let made=0;
+    for(const [x,y] of coords) {
+      if(place(kind,x*fx,y*fy,size,reach,scale)&&++made===count) break;
+    }
+  };
+  // Masts, blades, chimney and a little grass in front of the doors are
+  // included in the reserved area. Place neighbouring farm plots afterwards.
+  targets("mill",[[267,293],[666,143],[467,178],[103,324],[631,345]],[25,51,26,8],90,1,1.21);
+  const pools=[[41,224],[586,142],[741,386],[223,342],[359,148],[675,340]];
+  for(const [x,y] of pools){
+    if(plots.filter(p=>p.kind==="pond").length===2)break;
+    const site=place("pond",x*fx,y*fy,[56,41,57,45],83);
+    if(!site)continue;
+    c.save();c.translate(site.x,site.y);c.scale(.79,.79);c.translate(-29,-225);
+    pond();c.restore();
+  }
+  targets("house",[[123,332],[307,345],[707,138],[452,162],[749,379],[95,163],[604,325]],[24,40,25,11],87,4,1.05);
+  for(const plot of plots.slice()){
+    if(plot.kind==="mill"||plot.kind==="house"){
+      const farm=plot.kind==="mill"||(!plots.some(p=>p.kind==="farm")||plots.some(p=>p.kind==="well")&&R(2)===1);
+      place(farm?"farm":"well",plot.x+(R(2)?48:-48),plot.y+9,farm?[22,20,23,7]:[15,27,17,6],32);
+    }
+  }
+  // Reserve small groves before placing the minor props. Every tree's
+  // canopy has to fit in the rectangle, not just its trunk.
+  targets("grove",[[72,168],[225,191],[435,215],[628,182],[297,337],[714,367],[347,126],[598,335],[763,370],[502,349]],[31,41,33,8],61,5);
+  targets("habitat",[[96,226],[353,176],[482,349],[656,344],[777,205],[160,125],[414,231],[562,270],[221,400]],[16,28,17,5],40,3,1.0);
+  targets("obelisk",[[513,224],[403,343],[176,186],[635,332]],[18,37,18,6],69,1);
+  targets("fence",[[83,92],[134,237],[349,221],[434,229],[247,85],[130,368],[287,387],[474,338],[550,193],[808,362],[675,379],[381,273],[697,104]],[23,14,24,3],26,6);
+  const entryY=game.path[0].y*height/1080;
+  if(!portrait) place("sign",47*fx,entryY-30,[12,21,14,3],26);
+  function vacant(box){return !busy(box)&&!forest.some(a=>overlaps(box,a,0))}
+  const garden=[];
+  for(let i=0;i<75;i++){
+    const x=18+R(width-40),y=51+R(height-117);
+    const box=[x-6,y-9,x+9,y+3];
+    if(!busy(box))garden.push({x,y,box});
+  }
+  const ratioX=map.width/width,ratioY=map.height/height;
+  sceneryPlan={plots,forest,gate,width,height,details:[],water:[],smoke:[],wing:[],beacons:[]};
 
   const greens = [
     ["#143d33", "#1d6136", "#338232", "#60a62d", "#93c937", "#c1dc43"],
@@ -313,18 +367,20 @@ function terrain() {
       if (road[h * width + a] > 48 && road[(h - 26) * width + a] > 46)
         trees.push([a, h, 14 + R(9)]);
     }
+  for(let i=plots.length-1;i>=0;i--){
+    const {x,y,kind}=plots[i];
+    if(kind!=="grove")continue;
+    plots.splice(i,1);
+    trees.push([x-11,y-3,13],[x+10,y-2,14],[x+2,y+2,11]);
+  }
   trees
     .sort((a, b) => a[1] - b[1])
     .forEach((t) => {
-      if (
-        road[t[0] + width * t[1]] < 38 ||
-        road[t[0] + width * (t[1] - 23)] < 33 ||
-        (t[0] > 735 * fx &&
-          t[0] < 875 * fx &&
-          t[1] > 128 * fy &&
-          t[1] < 350 * fy)
-      )
-        return;
+      const [x,y,size]=t;
+      const box=[x-1.3*size-3,y-2.1*size-11,x+1.3*size+4,y+6];
+      if(busy(box))return;
+      forest.push(box);
+      el(x+6,y-2,size+5,7,"#1726422a");
       tree(...t);
     });
   for (let [x, y] of [
@@ -345,7 +401,7 @@ function terrain() {
   ]) {
     x = round(x * fx);
     y = round(y * fy);
-    if (road[x + width * y] < 29) continue;
+    if (!vacant([x-11,y-15,x+17,y+7])) continue;
     crown(x, y - 4, 7, greens[1]);
     for (let i = 0; i < 2; i++) {
       let u = x + 6 + i * 5,
@@ -368,41 +424,23 @@ function terrain() {
     line(x + 3, y - 9, x + 6, y - 12, cream);
     b(x - 5, y - 12, 11, 1, cream);
   }
-  sign(round(47 * fx), round((game.path[0].y * height) / 1080) - 21);
-  // Fence posts, split rails, shaded pebbles and flowering ground cover
-  for (let [x, y] of [
-    [83, 82],
-    [134, 237],
-    [349, 221],
-    [434, 229],
-    [247, 62],
-    [130, 330],
-    [276, 387],
-    [474, 338],
-    [550, 193],
-    [808, 352],
-    [675, 379],
-    [381, 273],
-    [697, 104],
-  ]) {
-    for (let i = 0; i < 4; i++) {
-      if (i === 0) {
-        x = round(x * fx);
-        y = round(y * fy);
-      }
-      let a = x + i * 11;
-      if (road[a + y * width] < 26 || road[a + 11 + y * width] < 26) continue;
-      el(a + 2, y, 6, 2, shade);
-      for (let j of [4, 9]) {
-        b(a, y - j, 12, 4, "#653732");
-        b(a, y - j, 12, 2, "#be7a41");
-        b(a, y - j, 11, 1, "#edb96d");
-      }
-      b(a - 2, y - 13, 5, 14, "#48262a");
-      b(a - 1, y - 12, 3, 12, "#a35835");
-      b(a - 1, y - 12, 1, 11, "#eb9e50");
-      b(a - 2, y - 13, 5, 2, "#ffe093");
-      grass(a, y + 1);
+  for(const site of plots) {
+    const {x,y,kind,scale}=site;
+    if(kind==="sign") sign(x,y);
+    else if(kind==="pond")sceneryPlan.water.push([x*ratioX,y*ratioY]);
+    else {
+      const px=round(x*ratioX),py=round(y*ratioY);
+      sceneryPlan.details.push({kind,x:px,y:py,scale});
+      if(kind==="mill")sceneryPlan.wing.push([px,py,scale]);
+      if(kind==="house")sceneryPlan.smoke.push([px+13,py-40]);
+      if(kind==="obelisk")sceneryPlan.beacons.push([px,py-25]);
+    }
+  }
+  for(const {x,y,box} of garden)if(vacant(box)) {
+    for(let i=0;i<2;i++){
+      let u=x+i*5,v=y+R(4);
+      b(u,v-3,2,4,cream);b(u-2,v-3,6,2,"#942832");
+      b(u-1,v-5,4,3,"#fc5b36");b(u,v-5,1,1,cream);
     }
   }
   for (let i = 0; i < 395; i++) {
@@ -469,7 +507,7 @@ function terrain() {
   c.imageSmoothingEnabled = false;
   c.drawImage(ground, 0, 0, map.width, map.height);
 
-  details();
+  landmarks(false);
   c = world.getContext("2d");
 }
 function flag(x, y, z, blue = true) {
@@ -826,6 +864,7 @@ function panel(x, y, w, h, style = 0) {
     ["#454054", "#b7a39c", "#64565b", "#54434c", "#302433"],
     ["#284473", "#a8efff", "#479bd9", "#2365b5", "#1c396d"],
     ["#3c275e", "#ffc9ff", "#af65cd", "#8144b9", "#58237c"],
+    ["#901f3a", "#ffba87", "#e84b48", "#ad2842", "#691e39"],
   ][style];
   box(x, y + 2, w, h, "#20182299", 4);
   box(x, y, w, h, ink, 4);
@@ -1094,11 +1133,11 @@ function mill(x, y, z, spin) {
         b(1 - w, -j, 2 * w - 2, 1, "#ffd9a0");
         b(w - 5, -j, 4, 1, "#d48b58");
       }
-      for (let j = 0; j < 16; j++) {
+      for (let j = 15; j >= 0; j--) {
         let w = 13 - floor(j * 0.88);
-        b(-w, -27 - j, 2 * w + 1, 2, "#702333");
-        b(-w, -28 - j, w + 2, 1, "#fa5636");
-        b(-w, -28 - j, 2, 1, "#ffbc5c");
+        b(-w, -27 - j, 2*w+1, 2, "#702333");
+        b(1-w,-27-j,2*w-1,1,j%4===0?"#a82f34":"#ec5022");
+        b(1-w,-27-j,3,1,"#ffbc5c");
       }
       b(-3, -9, 7, 9, ink);
       b(-2, -8, 4, 8, "#94402a");
@@ -1666,69 +1705,209 @@ function lighting() {
   };
 }
 let illuminate;
-function landmarks(dynamic) {
-  for (let [x, y, s] of [
-    [214, 101, 1.05],
-    [393, 431, 1.65],
-    [1009, 167, 1.35],
-  ])
-    if (clearing(x * 1.6, (y - 23) * 1.6, 110))
-      mill((x * map.width) / 1200, (y * map.height) / 675, s, dynamic);
-  if (dynamic) {
-    for (let [x, y] of [
-      [290, 476],
-      [730, 194],
-      [1050, 121],
-      [986, 554],
-    ])
-      for (let j = 0; j < 9; j++)
-        b(
-          (x * map.width) / 1200 + j * 6,
-          (y * map.height) / 675 + sin(j * 6.6) * 11,
-          round(5 + sin(clock * 2 + j) * 3),
-          1,
-          "#cbfcff",
-        );
+function splitRail(x,y,count) {
+  b(x,y-11,13*(count-1),10,"#472535");
+  b(x,y-7,13*(count-1),3,"#856333");
+  for(let dy of [-10,-4]){
+    b(x,y+dy,13*(count-1),3,"#b86437");
+    b(x,y+dy,13*(count-1),1,"#ffca73");
+  }
+  for(let j=0;j<count;j++){
+    const u=x+j*13;
+    b(u-2,y-14,6,16,ink); b(u-1,y-13,4,14,"#954a29");
+    b(u-1,y-13,2,13,"#db8e40");b(u-1,y-13,4,2,"#ffe799");
+    b(u,y-9,2,2,ink); b(u+2,y,4,2,"#50673b");
+  }
+}
+function villageArt(kind,zone,variant) {
+  const edge="#3b2131", wood="#86412d",beam="#c2723e", straw="#ffdd86";
+  const tiles=[
+    ["#882c32","#dd4331","#ff9042"],["#3f2a40","#536995","#90b4d2"],
+    ["#24517d","#4b98c4","#e7fcff"],["#803b34","#c75c32","#ffb65c"],
+    ["#802651","#c63f70","#ff92b0"],["#203647","#197777","#4bd9b9"],
+    ["#382657","#6647a5","#c396fb"],["#752738","#d34c33","#ffab4a"],
+    ["#451832","#852435","#ff673d"],["#30255b","#734ab1","#e693ee"]
+  ][zone];
+  const [deep,main,light]=kind==="house"&&variant%3===1 ?
+   ["#302e49","#4f6684","#86c1c4"]:kind==="house"&&variant%3===2?
+   ["#732f28","#c56729","#ffbf51"]:tiles;
+  const block=(x,y,w,h,top,face)=>{
+    b(x-1,y-1,w+2,h+2,edge); b(x,y,w,h,face); b(x,y,w,2,top);
+  };
+  const stones=(x,y)=>{
+    for(let i=0;i<4;i++){
+      const u=x+(i%2?3:-2),v=y+i*3;
+      b(u-3,v,7,3,"#674334");b(u-3,v,6,2,"#dbb477");
+      b(u-2,v,4,1,"#ffdd9a");
+    }
+  };
+  if(kind==="fence") {splitRail(-25,0,5);return}
+  if(kind==="habitat"){habitat(0,0,1,zone);return}
+  if(kind==="mill"){
+    stones(-1,1);mill(0,0,1,false);
+    block(-6,-14,11,3,cream,wood);
+    for(let x of [-7,6]) block(x,-20,2,6,gold,wood);
     return;
   }
-  for (let [x, y, z] of [
-    [316, 427, 1],
-    [355, 463, 0.84],
-    [441, 453, 0.85],
-    [979, 178, 0.86],
-    [1064, 198, 1],
-    [486, 565, 1.2],
-    [143, 432, 1.1],
-    [628, 174, 0.76],
-  ]) {
-    if (!clearing(x * 1.6, (y - 12) * 1.6, 87)) continue;
-    icon((x * map.width) / 1200, (y * map.height) / 675, z, () => {
-      el(4, 0, 24, 7, shade);
-      rect(-16, -20, 33, 21, "#f6c183");
-      b(8, -18, 3, 10, "#764346");
-      b(-13, -17, 3, 14, "#ae6241");
-      rect(-5, -13, 10, 14, "#74363b");
-      b(1, -7, 2, 2, gold);
-      b(8, -35, 6, 15, "#76413c");
-      for (let i = 0; i < 14; i++) {
-        let d = 20 - i;
-        b(-d, -18 - i, d * 2 + 1, 1, ink);
-        b(
-          -d + 1,
-          -19 - i,
-          d * 2 - 1,
-          1,
-          i % 4 === 0
-            ? "#9b3443"
-            : stage < 5
-              ? "#fc6442"
-              : stage <= 8
-                ? "#b9edff"
-                : "#cd5090",
-        );
+  if(kind==="house"){
+    // Lit timber cottage with a tiled eave and a small flower box.
+    el(3,3,28,8,"#3d292d46"); stones(-4,3);
+    block(-21,-20,42,21,"#ffe6ae","#edb46e");
+    b(10,-17,10,16,"#ad5c3a");b(-20,-14,2,12,"#fff4b7");
+    for(let x of [-19,7,18])block(x,-17,2,18,straw,wood);
+    for(let i=0;i<8;i++)block(-20+5*i,-1,4,3,"#b8b2a1","#78616a");
+    block(-10,-13,11,15,wood,"#48243a");b(-9,-12,9,13,beam);
+    for(let j=-8;j<0;j+=3)b(j,-11,1,12,wood);
+    b(-4,-6,2,2,gold);block(-12,-16,15,3,straw,wood);
+    for(let x of [-17,10]){
+      block(x,-12,6,7,"#ffdb5c","#ffac32");
+      b(x+1,-11,4,3,"#fff893");b(x+2,-12,1,7,wood);b(x,-9,6,1,wood);
+      b(x-1,-4,9,2,wood);b(x,-5,7,2,"#599237");
+      for(let j=0;j<3;j++)b(x+3*j,-6-j%2,2,2,j===1?cream:"#ff4667");
+    }
+    block(10,-38,6,18,"#ffe1ac","#ab5133");block(8,-39,10,4,"#ffb85b",wood);
+    b(11,-32,5,2,"#de7e49");
+    for(let j=15;j>=0;j--){
+      const w=25-floor(j*.76);
+      b(-w-1,-17-j,2*w+3,2,edge);b(-w,-17-j,2*w+1,1,j%4===0?deep:j%4===1?light:main);
+      b(-w,-17-j,3,1,light);
+      for(let i=-16+(floor(j/4)%2)*4;i<16;i+=8)
+        if(abs(i)<w-3&&j%4)b(i,-17-j,1,1,deep);
+      b(w-4,-17-j,5,1,deep);
+    }
+    block(-15,-35,30,3,light,main);
+    for(let j=0;j<10;j++)b(-13+j,-19-j,19-j*2,2,edge);
+    for(let j=0;j<7;j++)b(-10+j,-19-j,13-j*2,1,straw);
+    block(-6,-23,4,4,cream,"#f79d27");
+    b(-23,-14,3,10,wood);b(-24,-11,5,5,"#ff7937");b(-23,-10,3,3,"#fff499");
+    return;
+  }
+  if(kind==="farm"){
+    // Cut furrows, ripe grain and a scarecrow with a bright neckerchief.
+    el(1,-2,27,10,"#6e5635");
+    for(let j=0;j<3;j++){
+      const y=-13+j*8;
+      b(-24,y,48,7,"#723b2a");b(-24,y,48,2,"#b46932");
+      for(let x=-22;x<23;x+=4){
+        const h=7+(x*x+3*j)%5;
+        b(x,y-h+5,2,h,"#ab6a27");b(x,y-h+5,1,h,"#ffe366");
+        b(x+1,y-h+3,2,5,"#ffb321");b(x-1,y-h+4,2,3,"#fff68b");
+        b(x-2,y,2,3,"#93a333");
       }
-      b(-7, -33, 15, 2, "#ffcc86");
-    });
+    }
+    b(9,-21,3,23,edge);b(1,-15,21,3,wood);block(6,-23,9,8,straw,"#e99645");
+    b(7,-20,2,2,ink);b(12,-20,2,2,ink);block(3,-24,15,2,gold,beam);
+    b(7,-28,7,4,straw);b(6,-15,11,3,"#e53636");b(15,-13,6,3,"#bd2540");
+    return;
+  }
+  if(kind==="well"){
+    el(0,-2,14,7,edge);
+    for(let i=0;i<5;i++)block(-12+i*5,-8,4,8,"#ddceae","#897987");
+    el(0,-8,14,6,edge);el(0,-9,13,5,"#e3cab1");el(0,-9,10,3,"#275372");
+    b(-6,-9,8,1,"#8effff");
+    for(let x of [-12,9])block(x,-23,3,16,straw,wood);
+    b(-10,-18,20,3,beam);b(0,-17,1,8,cream);
+    for(let j=7;j>=0;j--){
+      b(-16+j,-22-j,33-2*j,2,edge);b(-15+j,-22-j,30-j*2,1,j%3?main:light);
+    }
+    block(-7,-32,14,2,light,deep);block(12,-6,7,8,straw,wood);
+    return;
+  }
+  if(kind==="obelisk"){
+    for(let j=0;j<3;j++)block(-18+j*4,-3-5*j,36-8*j,5,"#ccc9b8","#626373");
+    block(-8,-33,16,20,"#c0c6b5","#656274");
+    b(-7,-31,3,16,"#928d91");b(4,-31,3,16,"#463e55");
+    block(-11,-37,22,5,"#dbd5b9","#7e967a");
+    for(let j=-5;j<=5;j++){
+      const w=5-abs(j);
+      b(-w-1,-24+j,w*2+3,1,ink);b(-w,-24+j,w*2+1,1,"#24dbec");
+      b(-w,-24+j,w+1,1,"#c8ffff");
+    }
+    for(let i=0;i<5;i++)b(i*4-12,-36,3,4+(i*3)%10,"#709038");
+    b(-18,-5,7,5,"#687f3b");b(-16,-9,4,4,"#abdb40");
+  }
+}
+function lakeDock(x,y) {
+  icon(x,y,1,()=>{
+    // A small fishing dock with a tethered buoy on the east shore.
+    el(46,8,24,7,"#0a264e60");
+    b(22,-6,43,16,"#472135");
+    for(let i=0;i<7;i++){
+      const u=23+i*6;
+      b(u,-5+i%2,5,14,woodColor(i));
+      b(u,-5+i%2,2,13,"#ffcf76");
+      b(u+2,1+i%3,1,5,"#a34e32");
+    }
+    function woodColor(i){return i%2?"#db8651":"#edac68"}
+    for(let u of [22,56])for(let v of [-10,4]){
+      b(u,v,6,9,ink);b(u+1,v,4,8,"#995434");b(u+1,v,4,3,"#ffe7a1");
+    }
+    b(15,9,1,7,ink);b(13,10,5,3,"#f95230");b(13,13,5,2,"#faffff");
+    for(let [u,v] of [[-18,24],[-14,-15],[14,-21]]){
+      el(u,v,7,4,"#095e74");el(u,v-1,6,4,"#69a744");b(u-4,v-4,6,2,"#b7df50");
+      b(u-2,v-5,4,3,"#ff7ea1");b(u-1,v-7,3,3,cream);
+    }
+  });
+}
+function duck(x,y){
+  el(x,y+1,9,2,"#2b5072");el(x,y-1,7,4,ink);el(x,y-2,6,3,"#ffe29a");
+  b(x-6,y-5,5,4,cream);b(x-3,y-3,6,3,"#fffde1");
+  el(x+4,y-6,4,4,ink);el(x+4,y-6,3,3,"#ffdd45");
+  b(x+5,y-7,2,2,ink);b(x+7,y-5,4,2,"#ff7925");
+}
+function flagstoneCourt(){
+  const [u,v]=plane(1750,560);
+  icon(u*map.width/1920,v*map.height/1080,1,()=>{
+    el(5,9,89,29,"#18192c38");
+    for(const [w,h,col] of [[87,29,"#4c3738"],[86,27,"#ba9663"],[82,24,"#876155"],[80,22,"#cc9f66"]])
+      el(0,4,w,h,col);
+    for(let j=0;j<5;j++)for(let i=-5;i<5;i++){
+      const a=i*15+(j%2)*7,d=j*8-14;
+      if(((a+7)/72)**2+((d-1)/22)**2>1)continue;
+      b(a,d,14,7,(i+j)%3?"#c59b7b":"#af876e");b(a,d,13,1,"#e8c68b");
+    }
+    for(const side of [-1,1]){
+      const x=side*70;
+      b(x-2,-63,4,66,"#432139");b(x-1,-61,1,60,"#ffd975");
+      el(x,-65,4,4,ink);el(x,-66,3,3,"#ffbc35");b(x-1,-68,2,2,cream);
+      for(let j=0;j<22;j++){
+        const d=-59+round(sin(j*.24)*2);
+        b(x+side*j,d,2,21-floor(j*.42),ink);
+        if(j>2)b(x+side*j,d+1,2,17-floor(j*.42),j%9<3?"#8e2341":"#ea4651");
+        b(x+side*j,d+2,2,2,"#ffd261");
+      }
+    }
+  });
+}
+function landmarks(dynamic) {
+  if(dynamic) {
+    for(const [x,y,z] of sceneryPlan.wing)mill(x,y,z,true);
+    for(const [x,y] of sceneryPlan.water){
+      duck(x-7+sin(clock*.65)*8,y+7+sin(clock*2)*2);
+      for(let j=0;j<14;j++)
+        b(x+sin(7*j)*25,y+sin(9*j)*18,5+sin(clock*2+j)*4,1,"#cbfcffbb");
+    }
+    for(const [x,y] of sceneryPlan.smoke)
+      for(let j=0;j<3;j++){
+        const f=(clock*.41+j/3)%1;
+        el(x+f*10+sin(clock*3+j)*2,y-f*19,round(2+f*3),round(2+f),f<.64?"#fff0d4ac":"#ffffed59");
+      }
+    for(const [x,y] of sceneryPlan.beacons)glow(x,y,15,"#16efff",.37+.22*sin(clock*3));
+    return;
+  }
+  for(const [x,y] of sceneryPlan.water)lakeDock(x,y);
+  flagstoneCourt();
+  let variant=0;
+  for(const {x,y,kind,scale} of sceneryPlan.details.sort((a,b)=>a.y-b.y)){
+    el(x+4,y+1,kind==="house"?27:18,5,"#2b223942");
+    if(kind==="house"||kind==="mill"){
+      el(x,y+3,26,6,"#b1804d62");
+      for(let j=0;j<16;j++) {
+        const a=j*6.28/16;
+        b(x+cos(a)*25,y+sin(a)*6+3,2+(j%3),2,j%2?"#fbe190":"#5c7935");
+      }
+    }
+    icon(x,y,scale,()=>villageArt(kind,region,kind==="house"?variant++:0));
   }
 }
 

@@ -135,3 +135,24 @@ game:BindToClose(function()
 		task.wait(0.1)
 	end
 end)
+
+-- ServerStorage prevents all 100 battlefields from replicating at login.
+-- Serve only an unlocked battle, one compressed buffer.
+local archive = game:GetService("ServerStorage"):WaitForChild("Scenery")
+local transfer = game:GetService("ReplicatedStorage"):WaitForChild("PugScenery")
+local codec = game:GetService("EncodingService")
+transfer.OnServerInvoke = function(player, key)
+	local s = sessions[player]
+	if not s or not s.ready or type(key) ~= "string" or #key > 9 then return end
+	local n = tonumber(key:match("^level(%d+)$") or "")
+	if s.game.b and s.game.b.zombie and key == "night" .. s.game.b.sector then n = 0 end
+	if not n or n > s.game.p.level or (n == 0 and not (s.game.b and s.game.b.zombie)) then return end
+	local file = archive:FindFirstChild(key)
+	if not file or os.clock() < (s.nextArt or 0) then return end
+	s.nextArt = os.clock() + 0.4
+	local parts = {}
+	for _, part in ipairs(file:GetChildren()) do
+		parts[tonumber(part.Name)] = part.Value
+	end
+	return codec:Base64Decode(buffer.fromstring(table.concat(parts)))
+end

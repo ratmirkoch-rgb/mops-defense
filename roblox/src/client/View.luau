@@ -3,11 +3,73 @@ local B = if game
 	else require("../shared/Book")
 local A = if game then require(script.Parent:WaitForChild("Art")) else require("./Art")
 local Scene = if game then require(script.Parent:WaitForChild("Scene")) else require("./Scene")
+local Camera = if game then require(script.Parent:WaitForChild("Viewport")) else require("./Viewport")
 local V = {}
+local viewport
+local standard = Camera.measure(1280, 720, 0, 0, 0, 0)
+local r_fill
+local function fill(col, alpha)
+	r_fill(viewport.left - 1, viewport.top - 1, viewport.width + 2, viewport.height + 2, col, alpha)
+end
 local floor, max, min, cos, sin = math.floor, math.max, math.min, math.cos, math.sin
 local ink, white, gold = "211A31", "FFF4D1", "FFDA5B"
 local r, t, g, p, b, box, panel, time
+local baseText
+local factor, dx, dy = 1, 0, 0
+-- Position full HUD rows in the device safe area, retaining square artwork.
+local function row(where)
+	if where == nil then
+		factor, dx, dy = 1, 0, 0
+		r, t = r_fill, baseText
+		A.bind(r, g.image, time)
+		return
+	end
+	factor = viewport.hud
+	dx = 640 * (1 - factor)
+	dy = if where == "top" then -viewport.padY else 720 * (1 - factor) + viewport.padY
+	r = function(x, y, w, h, ...)
+		r_fill(x * factor + dx, y * factor + dy, w * factor, h * factor, ...)
+	end
+	t = function(x, y, w, h, name, size, col)
+		baseText(x * factor + dx, y * factor + dy, w * factor, h * factor, name, math.round(size * factor), col)
+	end
+	A.bind(
+		r,
+		if g.image
+			then function(img, x, y, w, h)
+				g.image(img, x * factor + dx, y * factor + dy, w * factor, h * factor)
+			end
+			else nil,
+		time
+	)
+end
+local words = if game then require(script.Parent:WaitForChild("English")) else require("./English")
+local ru = B
+local function translateBook(src)
+	local result = {}
+	for k, value in pairs(src) do
+		if type(value) == "table" then
+			result[k] = translateBook(value)
+		elseif type(value) == "string" then
+			result[k] = words[value] or value
+		else
+			result[k] = value
+		end
+	end
+	return result
+end
+local en = translateBook(ru)
+local function tr(s)
+	if not g.en then return s end
+	if words[s] then return words[s] end
+	local n = s:match("^Сначала пройди уровень (%d+)$")
+	if n then return words["Сначала пройди уровень "] .. n end
+	local dog = s:match("^(.+) на страже!$")
+	if dog then return (words[dog] or dog) .. words[" на страже!"] end
+	return s
+end
 local function hit(x, y, w, h, cmd, a, d)
+	x, y, w, h = x * factor + dx, y * factor + dy, w * factor, h * factor
 	table.insert(g.buttons, { x = x, y = y, w = w, h = h, cmd = cmd, a = a, d = d })
 end
 local function button(x, y, w, h, name, k, cmd, a, d, size)
@@ -19,9 +81,9 @@ local function header(name)
 	panel(25, 16, 352, 62)
 	if g.screen == "map" then
 		A.dog(65, 46, 2.8, p.dog, p.hat, p.scarf)
-		t(110, 17, 244, 56, "МОПС НА СТРАЖЕ", 24, gold)
+		t(110, 17, 244, 56, tr("МОПС НА СТРАЖЕ"), 24, gold)
 	else
-		button(35, 24, 95, 40, "‹ Карта", 3, "back", nil, nil, 17)
+		button(35, 24, 95, 40, tr("‹ Карта"), 3, "back", nil, nil, 17)
 		t(144, 18, 222, 54, name, 23, gold)
 	end
 	panel(818, 16, 185, 58)
@@ -38,9 +100,9 @@ local function header(name)
 end
 local function backdrop(z)
 	local a = B.zones[z]
-	r(0, 0, 1280, 720, a[6])
+	fill(a[6])
 	for j = 1, 9 do
-		r(0, 160 + j * 58, 1280, 59, "FFDEB8", 0.96 - j * 0.061)
+		r(viewport.left, 160 + j * 58, viewport.width, 59, "FFDEB8", 0.96 - j * 0.061)
 	end
 	A.oval(386, 130, 60, 60, "FFF5BA", 13)
 	for i = 1, 16 do
@@ -62,31 +124,72 @@ local function island(x, y, z)
 		r(x + 10 + j * 4, y + 126 + (time * 43 + j * 6) % 72, 4, 6, "F1FFFF")
 	end
 end
-local points = {
-	{ 118, 384 },
-	{ 233, 418 },
-	{ 350, 361 },
-	{ 243, 269 },
-	{ 440, 295 },
-	{ 822, 355 },
-	{ 967, 400 },
-	{ 1118, 353 },
-	{ 1008, 260 },
-	{ 860, 243 },
-}
+local geography = if game then require(script.Parent:WaitForChild("AtlasIndex")) else require("./AtlasIndex")
+local lowPoints = {}
+for z = 1, 10 do
+	local pts = {}
+	for i, pt in ipairs(geography["region" .. z].points) do
+		pts[i] = { pt[1] / 0.5625, pt[2] / 0.5625 }
+	end
+	lowPoints[z] = pts
+end
 local function mill(bg, x, y, s)
 	if bg.mill then
 		A.draw("rotor" .. (math.floor(time * 11) % 12), x + bg.mill[1] * s, y + bg.mill[2] * s, 0.95 * s)
 	end
 end
+local function skyImage(bg)
+	local xscale = math.max(
+		1280 / 720 * math.min(viewport.hud, 1.23),
+		(640 - viewport.left) * 2 / 1024,
+		(viewport.width + viewport.left - 640) * 2 / 1024
+	)
+	local yscale =
+		math.max(720 / 405, (360 - viewport.top) * 2 / 577, (viewport.height + viewport.top - 360) * 2 / 577)
+	if bg.points then
+		g.image(bg, 640 - 512 * xscale, 360 - 288.5 * yscale, 1024 * xscale, 577 * yscale)
+	else
+		fill(B.zones[g.region][6])
+		g.image(bg, 0, 0, 1280, 720)
+	end
+	return function(pt)
+		return 640 + (pt[1] - 360) * xscale, 360 + (pt[2] - 202.5) * yscale
+	end
+end
 local function map()
 	local z = g.region
+	local points = lowPoints[z]
 	local bg = g.scene and g.scene("region" .. z, function()
 		return Scene.map(z, points)
 	end)
+	local anchors = points
+	A.bind(r, g.image, time)
 	if bg then
-		g.image(bg, 0, 0, 1280, 720)
-		mill(bg, 0, 0, 1280 / bg.w)
+		local project = skyImage(bg)
+		if bg.points then
+			anchors = {}
+			for i, pt in ipairs(bg.points) do
+				anchors[i] = { project(pt) }
+			end
+			for _, pt in ipairs(bg.mills) do
+				local x, y = project(pt)
+				A.draw("rotor" .. (floor(time * 11) % 12), x, y, 1.7)
+			end
+			local ax, ay = project({ 363 + sin(time * 0.39) * 12, 125 + cos(time) * 4 })
+			A.draw("balloon", ax, ay, 1.42)
+			for i = 1, 36 do
+				local x = (i * 173 + sin(time + i) * 13) % 1280
+				local y = (i * 131 + cos(time * 0.72 + i) * 12) % 720
+				local v = sin(i * 3 + time * 2)
+				if v > 0.45 then r(x, y, 3, 3, white, 1 - v) end
+				if v > 0.95 then
+					r(x - 3, y + 1, 9, 1, white)
+					r(x + 1, y - 3, 1, 9, white)
+				end
+			end
+		else
+			mill(bg, 0, 0, 1280 / bg.w)
+		end
 		for i = 1, 10 do
 			local x = ((i * 193 + time * 17) % 1360) - 40
 			local y = 98 + i % 3 * 9 + sin(time + i) * 6
@@ -98,6 +201,9 @@ local function map()
 		end
 		for i = 1, 2 do
 			local u, v = if i == 1 then 236 else 1027, if i == 1 then 440 else 406
+			if bg.falls then
+				u, v = project(bg.falls[i])
+			end
 			for j = 0, 13 do
 				r(
 					u + 2 * j,
@@ -134,13 +240,13 @@ local function map()
 			if j == 5 then
 				ex = 526
 				ey = 321
-				A.line(753, 366, 822, 355, 22, "F7CC78")
+				A.line(753, 366, points[6][1], points[6][2], 22, "F7CC78")
 			end
 			A.line(x, y, ex, ey, 26, "BD793C")
 			A.line(x, y, ex, ey, 19, "FFDC88")
 		end
 	end
-	for i, d in ipairs(points) do
+	for i, d in ipairs(anchors) do
 		local x, y = unpack(d)
 		local n = (z - 1) * 10 + i
 		local active = g.sel == n
@@ -158,7 +264,7 @@ local function map()
 		if not unlocked then A.draw("lock", x + 27, y + 15, 1.46) end
 		if i % 5 == 0 then
 			box(x + 20, y - 40, 42, 22, "9E2E4B")
-			t(x + 20, y - 42, 42, 26, "БОСС", 12, gold)
+			t(x + 20, y - 42, 42, 26, tr("БОСС"), 12, gold)
 		end
 		if p.stars[n] then
 			for j = 1, 3 do
@@ -167,18 +273,20 @@ local function map()
 		end
 		hit(x - 41, y - 31, 82, 69, "select", n)
 	end
+	row("top")
 	header("")
 	panel(405, 16, 390, 62)
 	t(450, 15, 300, 59, z .. " / 10   " .. B.zones[z][1], 22)
 	button(410, 24, 46, 42, "‹", 3, "region", -1)
 	button(742, 24, 46, 42, "›", 3, "region", 1)
+	row("bottom")
 	for i = 1, 10 do
-		local x = 405 + (i - 1) * 48
+		local x = 384 + (i - 1) * 52
 		button(
 			x,
-			551,
-			40,
-			36,
+			546,
+			47,
+			47,
 			i,
 			if z == i then 4 elseif B.zone(p.level) >= i then 3 else 1,
 			"region",
@@ -187,20 +295,34 @@ local function map()
 			17
 		)
 	end
+	panel(992, 534, 250, 62, 6)
+	A.draw("dead1f0", 1032, 587, 1.9)
+	t(1063, 534, 160, 58, tr("ЗОМБИ"), 25, "B9FF75")
+	hit(992, 534, 250, 62, "hq")
 	panel(21, 608, 1238, 93)
-	for j, v in ipairs({ "Магазин", "Колода", "Мопсы", "Башня" }) do
-		button(34 + (j - 1) * 139, 624, 130, 58, v, ({ 4, 3, 5, 3 })[j], "tab", j, nil, 19)
+	for j, v in ipairs({ tr("Магазин"), tr("Колода"), tr("Мопсы"), tr("Башня") }) do
+		local x = 33 + (j - 1) * 144
+		panel(x, 623, 138, 63, ({ 4, 3, 5, 1 })[j])
+		hit(x, 623, 138, 63, "tab", j)
+		if j == 3 then
+			A.draw("dog" .. p.dog .. "s" .. p.scarf, x + 25, 653, 1.63)
+		else
+			A.draw(({ "shopIcon", "deckIcon", "", "keepIcon" })[j], x + 26, 654, 1.8)
+		end
+		t(x + 48, 623, 81, 59, v, 17)
 	end
 	local n = g.sel
-	t(608, 617, 342, 31, "Уровень " .. n .. "  ·  " .. B.zones[z][1], 20, gold)
+	t(608, 617, 342, 31, tr("Уровень ") .. n .. "  ·  " .. B.zones[z][1], 20, gold)
 	t(
 		600,
 		654,
 		354,
 		27,
 		if B.isBoss(n)
-			then "Босс · " .. B.boss[n / 5][1]
-			else "3 волны   •   +" .. floor(B.reward(n) * (p.stars[n] and 0.22 or 1)) .. " золота",
+			then tr("Босс · ") .. B.boss[n / 5][1]
+			else tr("3 волны   •   +") .. floor(B.reward(n) * (p.stars[n] and 0.22 or 1)) .. tr(
+				" золота"
+			),
 		18
 	)
 	button(
@@ -208,14 +330,17 @@ local function map()
 		624,
 		270,
 		58,
-		if n <= p.level then "В БОЙ   ›" else "Закрыто",
+		if n <= p.level then tr("В БОЙ   ›") else tr("Закрыто"),
 		if n <= p.level then 2 else 1,
 		"start",
 		n
 	)
 end
+local function battleCards()
+	return if b and b.zombie then B.zCards else B.cards
+end
 local function card(x, y, i, w, h, selected, cmd, num)
-	local a = B.cards[i]
+	local a = battleCards()[i]
 	local col = B.colors[a[2]]
 	panel(x, y, w, h, if selected then 4 else 1)
 	box(x + 7, y + 8, w - 14, h - 21, if selected then "613C26" else "34263A")
@@ -230,28 +355,32 @@ local function card(x, y, i, w, h, selected, cmd, num)
 		A.weapon(i, x + w / 2, y + 67, 5.2)
 		t(x + 4, y + 93, w - 8, 21, B.ranks[a[2]], 15, col)
 		local caption = if table.find(p.deck, i)
-			then "В колоде"
-			elseif table.find(p.cards, i) then "Куплено"
-			elseif p.level < B.requirement(i) then "Ур. " .. B.requirement(i)
-			else B.price(i) .. " зол."
+			then tr("В колоде")
+			elseif table.find(p.cards, i) then tr("Куплено")
+			elseif p.level < B.requirement(i) then tr("Ур. ") .. B.requirement(i)
+			else B.price(i) .. tr(" зол.")
 		t(x + 4, y + h - 39, w - 8, 26, caption, 16, gold)
 	else
-		A.weapon(i, x + 34, y + 39, 4.4)
-		t(x + 54, y + 15, w - 62, 24, a[1], 17)
+		if b and b.zombie then
+			A.draw("gun" .. i .. "r1", x + 33, y + 55, 1.25)
+		else
+			A.weapon(i, x + 34, y + 39, 4.4)
+		end
+		t(x + 54, y + 15, w - 62, 24, a[1], if b and b.zombie then 16 else 18)
 		t(x + 54, y + 38, w - 62, 23, (num or "") .. "   •   " .. a[3], 16, col)
 	end
 	hit(x, y, w, h, cmd, i, num)
 end
 local function shop()
 	local deck = g.screen == 2
-	header(if deck then "Колода" else "Магазин")
+	header(if deck then tr("Колода") else tr("Магазин"))
 	if deck then
 		for j = 1, 4 do
 			card(134 + (j - 1) * 257, 92, p.deck[j], 244, 80, g.swap ~= nil, "slot", j)
 		end
 	else
-		button(256, 98, 370, 53, "Карты обороны", if g.fort then 1 else 3, "section", false)
-		button(645, 98, 370, 53, "Защита ворот", if g.fort then 3 else 1, "section", true)
+		button(256, 98, 370, 53, tr("Карты обороны"), if g.fort then 1 else 3, "section", false)
+		button(645, 98, 370, 53, tr("Защита ворот"), if g.fort then 3 else 1, "section", true)
 	end
 	local fort = g.fort and not deck
 	local n = if fort then 4 else 5
@@ -270,9 +399,9 @@ local function shop()
 				247,
 				25,
 				if table.find(p.mods, i)
-					then "Установлено"
-					elseif a[2] > p.level then "С уровня " .. a[2]
-					else a[3] .. " зол.",
+					then tr("Установлено")
+					elseif a[2] > p.level then tr("С уровня ") .. a[2]
+					else a[3] .. tr(" зол."),
 				17,
 				gold
 			)
@@ -314,9 +443,9 @@ local function shop()
 			else a[1]
 				.. "   •   "
 				.. a[9]
-				.. "   /   каждый "
+				.. tr("   /   каждый ")
 				.. (a[7] - (p.dog == 8 and 1 or 0))
-				.. "-й удар",
+				.. tr("-й удар"),
 		23,
 		gold
 	)
@@ -327,23 +456,23 @@ local function shop()
 		736,
 		24,
 		if fort
-			then "Постоянное улучшение крепости"
-			else "Цена в бою  " .. a[3] .. "     Урон  " .. a[5] .. "     Радиус  " .. floor(
-				a[4] * (if p.dog == 7 then 1.1 else 1)
-			),
+			then tr("Постоянное улучшение крепости")
+			else tr("Цена в бою  ") .. a[3] .. tr("     Урон  ") .. a[5] .. tr(
+				"     Радиус  "
+			) .. floor(a[4] * (if p.dog == 7 then 1.1 else 1)),
 		17,
 		"ADDFFF"
 	)
 	local label = if g.swap
-		then "Выбери слот вверху"
-		elseif equipped then "В колоде"
-		elseif have then (if fort then "Установлено" else "В колоду")
-		elseif p.level < req then "Нужен уровень " .. req
-		else "Купить за " .. price
+		then tr("Выбери слот вверху")
+		elseif equipped then tr("В колоде")
+		elseif have then (if fort then tr("Установлено") else tr("В колоду"))
+		elseif p.level < req then tr("Нужен уровень ") .. req
+		else tr("Купить за ") .. price
 	button(842, 602, 362, 66, label, if equipped or (fort and have) or p.level < req then 1 else 2, "purchase", i)
 end
 local function pets()
-	header("Гардероб")
+	header(tr("Гардероб"))
 	panel(40, 100, 401, 580)
 	local i = g.choice
 	local dog = B.pugs[i]
@@ -357,14 +486,14 @@ local function pets()
 		331,
 		74,
 		if i == p.dog
-			then "На страже"
-			elseif owned then "Выбрать"
-			else "Купить за " .. dog[2],
+			then tr("На страже")
+			elseif owned then tr("Выбрать")
+			else tr("Купить за ") .. dog[2],
 		if i == p.dog then 3 else 2,
 		"dog",
 		i
 	)
-	t(50, 627, 380, 26, "Покупки за игровое золото", 16, "D0D7FA")
+	t(50, 627, 380, 26, tr("Покупки за игровое золото"), 16, "D0D7FA")
 	for j, d in ipairs(B.pugs) do
 		local x = 460 + (j - 1) % 4 * 197
 		local y = 102 + floor((j - 1) / 4) * 151
@@ -373,14 +502,14 @@ local function pets()
 		t(x + 5, y + 93, 171, 26, d[1], 19)
 		hit(x, y, 181, 136, "choice", j)
 	end
-	t(460, 402, 770, 34, "ГОЛОВНОЙ УБОР", 18, gold)
+	t(460, 402, 770, 34, tr("ГОЛОВНОЙ УБОР"), 18, gold)
 	for j = 1, 7 do
 		local x = 463 + (j - 1) * 112
 		panel(x, 446, 100, 86, if p.hat == j then 3 else 1)
 		A.dog(x + 47, 489, 2.8, i, j, p.scarf)
 		hit(x, 446, 100, 86, "hat", j)
 	end
-	t(460, 545, 770, 34, "ЦВЕТ ШАРФА", 18, gold)
+	t(460, 545, 770, 34, tr("ЦВЕТ ШАРФА"), 18, gold)
 	for j, col in ipairs(B.scarves) do
 		local x = 463 + (j - 1) * 112
 		panel(x, 587, 100, 68, if p.scarf == j then 4 else 1)
@@ -389,7 +518,7 @@ local function pets()
 	end
 end
 local function castle()
-	header("Крепость")
+	header(tr("Крепость"))
 	local k = g.choice
 	panel(42, 100, 455, 575)
 	t(55, 125, 430, 35, B.skins[k][1], 28, gold)
@@ -400,14 +529,14 @@ local function castle()
 		385,
 		65,
 		if p.skin == k
-			then "Выбрано"
-			elseif k > p.rank + 1 then "Ещё не открыто"
-			else "Применить облик",
+			then tr("Выбрано")
+			elseif k > p.rank + 1 then tr("Ещё не открыто")
+			else tr("Применить облик"),
 		if k > p.rank + 1 then 1 else 3,
 		"skin",
 		k
 	)
-	t(56, 612, 425, 36, "Внешний вид не меняет силу башни", 17)
+	t(56, 612, 425, 36, tr("Внешний вид не меняет силу башни"), 17)
 	for j, d in ipairs(B.skins) do
 		local x = 530 + (j - 1) % 4 * 180
 		local y = 100 + floor((j - 1) / 4) * 120
@@ -422,7 +551,7 @@ local function castle()
 		484,
 		676,
 		34,
-		"Улучшения  " .. p.rank .. " / 10      •      Здоровье  " .. (100 + p.rank * 14),
+		tr("Улучшения  ") .. p.rank .. tr(" / 10      •      Здоровье  ") .. (100 + p.rank * 14),
 		23,
 		gold
 	)
@@ -432,8 +561,10 @@ local function castle()
 		676,
 		36,
 		if p.rank < 10
-			then "+14 здоровья    +10 урона    +9 дальности    •    Новый облик"
-			else "Крепость полностью улучшена",
+			then tr(
+				"+14 здоровья    +10 урона    +9 дальности    •    Новый облик"
+			)
+			else tr("Крепость полностью улучшена"),
 		17
 	)
 	local need = p.rank * 5 + 1
@@ -443,9 +574,9 @@ local function castle()
 		570,
 		58,
 		if p.rank == 10
-			then "Максимум"
-			elseif p.level < need then "Откроется на уровне " .. need
-			else "Улучшить за " .. B.towerCost(p.rank),
+			then tr("Максимум")
+			elseif p.level < need then tr("Откроется на уровне ") .. need
+			else tr("Улучшить за ") .. B.towerCost(p.rank),
 		if p.level >= need and p.rank < 10 then 2 else 1,
 		"rank"
 	)
@@ -454,11 +585,27 @@ local function field()
 	local z = B.zone(b.n)
 	local a = B.zones[z]
 	local s = g.zoom
+	local sx, sy = s * viewport.width / 1280, s * viewport.fieldH / 720
+	local left, top = viewport.left, viewport.top
+	local right, bottom = left + viewport.width, top + viewport.height
 	local function xy(x, y)
-		return (x - g.x) * s, (y - g.y) * s
+		return left + (x - g.x) * sx, viewport.fieldY + (y - g.y) * sy
 	end
 	local function terrain()
-		r(0, 0, 1280, 720, a[2])
+		if b.zombie then
+			fill("293C45")
+			for k, q in ipairs(g.path) do
+				local x, y = xy(q.x, q.y)
+				A.oval(x, y, 60 * s, 60 * s, "565B6C", 9)
+			end
+			for k = 1, #g.path, 3 do
+				local q = g.path[k]
+				local x, y = xy(q.x, q.y)
+				r(x, y, 11 * s, 7 * s, "D5AD72")
+			end
+			return
+		end
+		fill(a[2])
 		for j = 1, 120 do
 			local u, v = xy(j * 941 % 1920, j * j * 171 % 1080)
 			A.oval(u, v, (j % 4 + 3) * s * 7, 13 * s, if j % 3 == 0 then a[5] else a[3], 4, 0.88)
@@ -467,7 +614,7 @@ local function field()
 			local u = (j * 131 + z * 257) % 1920
 			local v = (j * j * 111 + 17 * b.n + j * 39) % 1080
 			local x, y = xy(u, v)
-			if x > -35 and y > 0 and x < 1300 and y < 725 then
+			if x > left - 35 and y > top and x < right and y < bottom then
 				r(x, y, 11 * s, 3 * s, a[3])
 				r(x + 6 * s, y - 5 * s, 2 * s, 6 * s, a[3])
 				if j % 5 == 0 then r(x, y - 6 * s, 5 * s, 5 * s, white) end
@@ -509,7 +656,9 @@ local function field()
 				if not openSpace(u, v - 45, 93) then continue end
 			end
 			local x, y = xy(u, v)
-			if x > -30 and x < 1310 and y > 0 and y < 800 then A.tree(x, y, (j % 3 + 2.5) * s, z) end
+			if x > left - 30 and x < right + 30 and y > top and y < bottom + 90 then
+				A.tree(x, y, (j % 3 + 2.5) * s, z)
+			end
 		end
 		for _, w in ipairs({ 84, 72 }) do
 			local col = if w == 84 then a[8] else a[7]
@@ -517,7 +666,7 @@ local function field()
 				local last, q = g.path[j - 1], g.path[j]
 				local x, y = xy(last.x, last.y)
 				local u, v = xy(q.x, q.y)
-				if max(x, u) > -70 and min(x, u) < 1350 and max(y, v) > 0 and min(y, v) < 720 then
+				if max(x, u) > left - 70 and min(x, u) < right + 70 and max(y, v) > top and min(y, v) < bottom then
 					A.line(x, y, u, v, w * s, col)
 				end
 			end
@@ -533,18 +682,81 @@ local function field()
 			r(x, y, 9 * s, 4 * s, a[8], 0.44)
 		end
 	end
-	local bg = g.scene and g.scene("level" .. b.n, function()
-		return Scene.field(b.n, g.path)
-	end)
+	local bg = g.scene
+		and g.scene(
+			if b.zombie then (if b.sector == 1 then "level0" else "night" .. b.sector) else "level" .. b.n,
+			function()
+				if b.zombie then return Scene.night(g.path, b.sector) end
+				return Scene.field(b.n, g.path)
+			end
+		)
 	if bg then
-		g.image(bg, -g.x * s, -g.y * s, 1920 * s, 1080 * s)
-		mill(bg, -g.x * s, -g.y * s, 1920 * s / bg.w)
+		local ox, oy = xy(0, 0)
+		if oy > top then
+			g.image(bg, ox, oy - 1080 * sy, 1920 * sx, 1080 * sy, true)
+			r(left - 1, top - 1, viewport.width + 2, oy - top + 1, "142F40", 0.38)
+		end
+		g.image(bg, ox, oy, 1920 * sx, 1080 * sy)
+		if bg.mills then
+			for _, pt in ipairs(bg.mills) do
+				local x, y = xy(pt[1] * 2, pt[2] * 2)
+				A.draw("rotor" .. (floor(time * 11) % 12), x, y, pt[3] * s * 2)
+			end
+			for _, pt in ipairs(bg.water) do
+				local x, y = xy(pt[1] * 2, pt[2] * 2)
+				for j = 1, 13 do
+					r(
+						x + sin(j * 7) * 40 * sx,
+						y + sin(j * 9) * 30 * sy,
+						(7 + sin(j + time * 2) * 4) * s,
+						2 * s,
+						"CDF9FF",
+						0.33
+					)
+				end
+				A.draw("duck", x + (-11 + sin(time * 0.65) * 13) * sx, y + (11 + sin(time * 2) * 3) * sy, 1.65 * s)
+			end
+			for _, pt in ipairs(bg.smoke) do
+				local x, y = xy(pt[1] * 2, pt[2] * 2)
+				for j = 0, 2 do
+					local f = (time * 0.41 + j / 3) % 1
+					A.oval(
+						x + (f * 16 + sin(time * 3 + j) * 3) * sx,
+						y - f * 31 * sy,
+						(3 + f * 5) * s,
+						(3 + f * 2) * s,
+						"FFF4DC",
+						4,
+						0.36 + f * 0.56
+					)
+				end
+			end
+			for _, pt in ipairs(bg.beacons) do
+				local x, y = xy(pt[1] * 2, pt[2] * 2)
+				for j = 1, 3 do
+					local k = (6 * j + sin(time * 3) * 2) * s
+					A.oval(x, y, k, k, "50F7FF", 6, 0.81 + 0.05 * j)
+					r(
+						x + cos(time + j * 2) * 12 * s,
+						y - (time * 14 + j * 6) % 28 * s,
+						3 * s,
+						3 * s,
+						"A5F9FF",
+						0.21
+					)
+				end
+			end
+		elseif bg.mill then
+			local x, y = xy(bg.mill[1] * 1920 / bg.w, bg.mill[2] * 1080 / bg.h)
+			A.draw("rotor" .. (floor(time * 11) % 12), x, y, 0.95 * 1920 * s / bg.w)
+		end
 	elseif g.drawTerrain then
-		g.drawTerrain(b.n, g.x, g.y, s, terrain)
+		A.bind(r, g.image, time)
+		g.drawTerrain(if b.zombie then -b.sector else b.n, g.x, g.y, s, terrain)
 	else
 		terrain()
 	end
-	if not bg then
+	if not bg and not b.zombie then
 		local scale = s * 1.85
 		local mx, my = xy(111, if g.path[1].y < 450 then 457 else 332)
 		for j, c in ipairs({ "735038", "DABD63", "7BDDEC", "1DA4D9", "257FBD" }) do
@@ -559,11 +771,26 @@ local function field()
 	end
 	for j = 1, 22 do
 		local x, y = xy((191 * j + time * 12) % 1920, (73 * j + time * 19) % 1080)
-		r(x, y, 4, 4, if z == 3 then white else gold, 0.24)
+		if b.zombie then
+			local rx, ry = xy((j * 193 - time * 85) % 1920, (j * 103 + time * 350) % 1080)
+			r(rx, ry, 2 * s, 8 * s, "A3D8FC", 0.63)
+			r(rx - 2 * s, ry + 8 * s, 2 * s, 4 * s, "A3D8FC", 0.8)
+		else
+			r(x, y, 4, 4, if z == 3 then white else gold, 0.24)
+		end
 	end
 	local x, y = xy(1750, 560)
-	if x > -150 and x < 1450 then
-		A.fort(x, y, 2.96 * s, p)
+	if x > left - 180 and x < right + 180 then
+		if b.zombie then
+			local scale = 2.52 * s * math.sqrt(viewport.hud)
+			A.draw("checkpoint", x, y, scale)
+			if sin(time * 6) > 0 then
+				A.oval(x - 25 * scale, y - 60 * scale, 9 * scale, 9 * scale, "FF3524", 7, 0.68)
+				r(x - 27 * scale, y - 61 * scale, 5 * scale, 2 * scale, "FFF9B8")
+			end
+		else
+			A.fort(x, y, 3.83 * s * math.sqrt(viewport.hud), p)
+		end
 		for _, i in ipairs(p.mods) do
 			local u = x + ({ -111, -59, 0, 77, -155, -175, 79, -134 })[i] * s
 			local v = y + ({ -5, -43, 0, -62, 53, -26, 57, -164 })[i] * s
@@ -572,8 +799,8 @@ local function field()
 			end
 			if i ~= 3 then A.ally(i, u, v, (if i == 6 or i == 8 then 5.9 else 4.1) * s) end
 		end
-		box(x - 69 * s, y + 64 * s, 138 * s, 12 * s, ink)
-		r(x - 66 * s, y + 67 * s, 132 * s * b.hp / b.maxHP, 6 * s, if b.shield > 0 then "45F9FF" else "91EA56")
+		box(x - 69 * s, y + 67 * s, 138 * s, 12 * s, ink)
+		r(x - 66 * s, y + 70 * s, 132 * s * b.hp / b.maxHP, 6 * s, if b.shield > 0 then "45F9FF" else "91EA56")
 		if b.shield > 0 then
 			for j = 1, 50 do
 				r(
@@ -586,37 +813,95 @@ local function field()
 			end
 		end
 	end
+	for _, e in ipairs(g.fallen or {}) do
+		local u, v = xy(e.x, e.y)
+		local f = math.min(1, (time - e.at) * 5)
+		if e.kind == "ruins" then
+			for j = 1, 9 do
+				r(
+					u + sin(j * 2) * 22 * s,
+					v + cos(j) * 10 * s,
+					15 * s,
+					10 * s,
+					if j % 2 == 0 then "68444D" else "94878B"
+				)
+			end
+		elseif b.zombie then
+			A.draw("fallen" .. e.i, u, v, 1.72 * s)
+		elseif g.image then
+			A.fallen(e.i, e.id, u, v, 2.2 * s, math.ceil(b.n / 5), f)
+		end
+	end
+	local threats = {}
+	for _, e in ipairs(b.units) do
+		if e[15] and e[15] > 0 then threats[e[15]] = e[16] end
+	end
 	for j, o in ipairs(b.towers) do
 		local u, v = xy(o.x, o.y)
-		local d = B.cards[o.card]
+		local d = battleCards()[o.card]
 		local c = B.colors[d[2]]
-		if u < -60 or u > 1340 or v < 0 or v > 810 then continue end
+		if u < left - 60 or u > right + 60 or v < top or v > bottom + 90 then continue end
 		if g.focus == j then
-			local radius = (d[4] + (o.rank - 1) * 13) * s * (if p.dog == 7 then 1.1 else 1)
+			local radius = (d[4] + (if b.zombie and o.card > 2 then 0 else (o.rank - 1) * 13))
+				* s
+				* (if p.dog == 7 then 1.1 else 1)
 			for k = 1, 50 do
-				r(u + radius * cos(k * 0.12566), v + radius * sin(k * 0.12566), 6, 5, white)
+				r(u + radius * sx / s * cos(k * 0.12566), v + radius * sy / s * sin(k * 0.12566), 6, 5, white)
 			end
 		end
-		A.draw("base" .. o.rank, u, v, s * 2)
-		r(u - 7 * s, v - 28 * s, 15 * s, 21 * s, if o.frozen > 0 then "6DF3FF" else c)
-		for k = 1, o.rank do
-			r(u - 4 * s, v - (6 + k * 6) * s, 9 * s, 4 * s, ink)
+		if b.zombie then
+			A.draw("gun" .. o.card .. "r" .. o.rank, u, v, s * 2.08)
+		else
+			A.draw("base" .. o.rank, u, v, s * 2)
+			r(u - 7 * s, v - 28 * s, 15 * s, 21 * s, if o.frozen > 0 then "6DF3FF" else c)
+			for k = 1, o.rank do
+				r(u - 4 * s, v - (6 + k * 6) * s, 9 * s, 4 * s, ink)
+			end
+			A.weapon(o.card, u, v - (54 + (if o.cd > d[6] - 0.12 then 5 else 0)) * s, (5.1 + o.rank * 0.55) * s)
 		end
-		A.weapon(o.card, u, v - (54 + (if o.cd > d[6] - 0.12 then 5 else 0)) * s, (5.1 + o.rank * 0.55) * s)
-		r(u - 28 * s, v + 6 * s, 56 * s, 6 * s, ink)
-		r(u - 28 * s, v + 6 * s, 56 * s * o.shots / (d[7] - (p.dog == 8 and 1 or 0)), 6 * s, c)
+		if b.shield > 0 or o.frozen > 0 then box(u - 31 * s, v - 82 * s, 62 * s, 82 * s, "76E9FF", 0.63) end
+		if o.hp < o.max or threats[o.id] then
+			r(u - 34 * s, v - 97 * s, 68 * s, 10 * s, ink)
+			r(
+				u - 32 * s,
+				v - 95 * s,
+				64 * s * o.hp / o.max,
+				6 * s,
+				if o.hp / o.max > 0.45 then "A5FF72" else "FF6756"
+			)
+			if threats[o.id] then
+				t(u - 34, v - 101 * s - 28, 68, 28, string.format("! %.1f", threats[o.id]), 20, "FF9560")
+			end
+		end
+		if not b.zombie then
+			r(u - 28 * s, v + 6 * s, 56 * s, 6 * s, ink)
+			r(u - 28 * s, v + 6 * s, 56 * s * o.shots / (d[7] - (p.dog == 8 and 1 or 0)), 6 * s, c)
+		end
 	end
 	if g.build and g.cursorX and g.cursorY and g.cursorY > 75 and g.cursorY < 610 then
-		local d = B.cards[p.deck[g.build]]
+		local d = battleCards()[p.deck[g.build]]
 		local radius = d[4] * s * (if p.dog == 7 then 1.1 else 1)
-		local blocked = b.coins < d[3]
-			or B.blocked(b.towers, math.round(g.cursorX / s + g.x), math.round(g.cursorY / s + g.y))
-		local col = if blocked then "FF535C" else white
-		for k = 1, 50 do
-			r(g.cursorX + radius * cos(k * 0.12566), g.cursorY + radius * sin(k * 0.12566), 6, 5, col)
+		local x, y =
+			math.round((g.cursorX - left) / sx + g.x), math.round((g.cursorY - viewport.fieldY) / sy + g.y)
+		local px, py = g.cursorX, g.cursorY
+		local blocked = B.blocked(b.towers, x, y)
+		if b.zombie then
+			local reason, ax, ay = B.nightPlot(g.path, b.towers, g.build, x, y, b.sector)
+			blocked = reason
+			if not blocked then
+				px, py = xy(ax, ay)
+			end
 		end
-		r(g.cursorX - 21 * s, g.cursorY - 7 * s, 42 * s, 14 * s, col, 0.24)
-		A.weapon(p.deck[g.build], g.cursorX, g.cursorY - 37 * s, 5 * s)
+		local col = if blocked or b.coins < d[3] then "FF535C" else white
+		for k = 1, 50 do
+			r(px + radius * sx / s * cos(k * 0.12566), py + radius * sy / s * sin(k * 0.12566), 6, 5, col)
+		end
+		r(px - 21 * s, py - 7 * s, 42 * s, 14 * s, col, 0.24)
+		if b.zombie then
+			A.draw("gun" .. g.build .. "r1", px, py, 2.08 * s)
+		else
+			A.weapon(p.deck[g.build], px, py - 37 * s, 5 * s)
+		end
 	end
 	local boss, volley = nil, nil
 	local order = table.clone(b.units)
@@ -635,17 +920,33 @@ local function field()
 		local u, v = xy(e[3], e[4])
 		if old then
 			local lag = math.clamp(1 - (time - g.received) / 0.115, 0, 1)
-			u += (old[3] - e[3]) * lag * s
-			v += (old[4] - e[4]) * lag * s
+			u += (old[3] - e[3]) * lag * sx
+			v += (old[4] - e[4]) * lag * sy
 		end
 		if i ~= 7 then
 			u += ((e[1] % 3) - 1) * 11 * s
 			v += (e[1] % 2 - 0.5) * 12 * s
 		end
-		local size = s * (if i == 7 then 7.6 elseif e[14] then 3.7 else 2.5)
-		if u < -90 or u > 1370 or v < 0 or v > 870 then continue end
-		A.enemy(i, u, v + sin(time * 8 + e[1]) * 2, size, math.max(1, math.ceil(b.n / 5)), e[1], e[11])
-		local high = v - size * (if i == 2 then 12 elseif i == 5 or i > 6 then 27 else 22)
+		local size = s * math.sqrt(viewport.hud) * (if i == 7 then 7.6 elseif e[14] then 3.7 else 2.5)
+		if u < left - 110 or u > right + 110 or v < top or v > bottom + 200 then continue end
+		if b.zombie then
+			size = s * math.sqrt(viewport.hud) * (if i == 7 then 5.3 elseif i == 14 then 2.45 else 1.94)
+			A.draw("dead" .. i .. "f" .. (floor(time * 6 + e[1]) % 2), u, v, size)
+		else
+			A.enemy(i, u, v + sin(time * 8 + e[1]) * 2, size, math.max(1, math.ceil(b.n / 5)), e[1], e[11])
+		end
+		local high = v - size * (if b.zombie then 30 elseif i == 2 then 12 elseif i == 5 or i > 6 then 27 else 22)
+		if e[15] and e[15] > 0 then
+			for _, target in ipairs(b.towers) do
+				if target.id ~= e[15] then continue end
+				local tx, ty = xy(target.x, target.y)
+				local col = if b.shield > 0 then "6EFAFA" elseif i == 14 then "FF9A43" else "EC69FF"
+				for k = 0, 9 do
+					local f = (k + time * 3 % 1) * 0.1
+					r(u + (tx - u) * f, v + (ty - v) * f - 26 * s, 5, 5, col)
+				end
+			end
+		end
 		if i ~= 7 then
 			r(u - 19 * s, high, 38 * s, 6 * s, ink)
 			r(u - 17 * s, high + 1, 34 * s * e[5] / e[6], 4 * s, if e[7] > 0 then "61E6FF" else "92FE6F")
@@ -688,8 +989,13 @@ local function field()
 end
 local function battle()
 	local boss, volley = field()
+	row("top")
 	panel(17, 14, 344, 60)
-	A.draw("dog" .. p.dog .. "s" .. p.scarf, 51, 43, 1.92)
+	if b.zombie then
+		A.draw("ranger", 52, 69, 1.83)
+	else
+		A.draw("dog" .. p.dog .. "s" .. p.scarf, 51, 43, 1.92)
+	end
 	t(76, 17, 143, 30, b.hp .. " / " .. b.maxHP, 19)
 	r(79, 51, 136, 9, ink)
 	r(
@@ -709,7 +1015,13 @@ local function battle()
 			15,
 			504,
 			33,
-			B.boss[k][1] .. "   " .. boss[5] .. " / " .. boss[6] .. "   •   Фаза " .. boss[11] + 1,
+			(if b.zombie then tr("Титан") else B.boss[k][1])
+				.. "   "
+				.. boss[5]
+				.. " / "
+				.. boss[6]
+				.. tr("   •   Фаза ")
+				.. boss[11] + 1,
 			20
 		)
 		r(391, 51, 483, 9, ink)
@@ -722,11 +1034,11 @@ local function battle()
 				89,
 				510,
 				43,
-				B.boss[k][2]
+				(if b.zombie then tr("Рёв") else B.boss[k][2])
 					.. "  •  "
 					.. string.format("%.1f", boss[10])
 					.. " c  •  "
-					.. (if b.shield >= boss[10] then "Защита!" else "Щит [E]"),
+					.. (if b.shield >= boss[10] then tr("Защита!") else tr("Щит [E]")),
 				22
 			)
 		end
@@ -736,7 +1048,15 @@ local function battle()
 			14,
 			510,
 			56,
-			"Ур. " .. b.n .. "   " .. B.zones[B.zone(b.n)][1] .. "   •   Волна " .. b.wave .. "/3",
+			if b.zombie
+				then B.sectors[b.sector][1] .. tr("   •   Волна ") .. b.wave .. "/5"
+				else tr("Ур. ")
+					.. b.n
+					.. "   "
+					.. B.zones[B.zone(b.n)][1]
+					.. tr("   •   Волна ")
+					.. b.wave
+					.. "/3",
 			21,
 			gold
 		)
@@ -748,21 +1068,21 @@ local function battle()
 			89,
 			510,
 			43,
-			"Залп капитана  •  "
+			tr("Залп капитана  •  ")
 				.. string.format("%.1f", volley)
-				.. " с  •  "
-				.. (if b.shield >= volley then "Защита!" else "Щит [E]"),
+				.. tr(" с  •  ")
+				.. (if b.shield >= volley then tr("Защита!") else tr("Щит [E]")),
 			22
 		)
 	end
 	button(909, 14, 70, 58, "×" .. b.speed, 3, "speed")
 	button(990, 14, 77, 58, "?", 3, "help")
-	button(1078, 14, 181, 58, "Пауза", 1, "pause")
-	local corner = if g.zoom > 0.67 and (1750 - g.x) * g.zoom < 1380 then 32 else 1058
+	button(1078, 14, 181, 58, tr("Пауза"), 1, "pause")
+	local corner = if not b.zombie and g.zoom > 0.67 and (1750 - g.x) * g.zoom < 1380 then 32 else 1058
 	g.miniX = corner
 	if g.zoom > 0.67 then
 		panel(corner - 10, 89, 209, 117)
-		if g.ground then g.image(g.ground, corner, 97, 188, 95) end
+		if g.ground then g.image(g.ground, corner * factor + dx, 97 * factor + dy, 188 * factor, 95 * factor) end
 		for j = 1, #g.path, 2 do
 			local q = g.path[j]
 			r(corner + q.x * 0.098, 97 + q.y * 0.088, 5, 5, gold)
@@ -780,22 +1100,26 @@ local function battle()
 	end
 	local top = if g.zoom > 0.67 then 215 else 90
 	button(corner - 8, top, 60, 40, "−", 3, "zoom", -1)
-	button(corner + 58, top, 76, 40, "Всё", 1, "resetcam", nil, nil, 16)
+	button(corner + 58, top, 76, 40, tr("Всё"), 1, "resetcam", nil, nil, 16)
 	button(corner + 140, top, 60, 40, "+", 3, "zoom", 1)
+	row("bottom")
 	panel(17, 612, 1244, 93)
 	button(
 		29,
 		624,
 		130,
 		65,
-		if b.gas > 0 then math.ceil(b.gas) .. " с" else "       Пук [F]",
+		if b.gas > 0
+			then math.ceil(b.gas) .. tr(" с")
+			elseif b.zombie then tr("Налёт [F]")
+			else tr("       Пук [F]"),
 		if b.gas > 0 then 1 else 2,
 		"gas",
 		nil,
 		nil,
 		19
 	)
-	if b.gas <= 0 then A.draw("gas", 56, 656, 2.35) end
+	if not b.zombie and b.gas <= 0 then A.draw("gas", 56, 656, 2.35) end
 	for j, i in ipairs(p.deck) do
 		card(167 + (j - 1) * 186, 619, i, 181, 79, j == g.build, "pick", j)
 	end
@@ -804,7 +1128,10 @@ local function battle()
 		625,
 		134,
 		63,
-		if b.shield > 0 then "Защита" elseif b.cd > 0 then math.ceil(b.cd) .. " с" else "Щит [E]",
+		if b.shield > 0
+			then tr("Защита")
+			elseif b.cd > 0 then math.ceil(b.cd) .. tr(" с")
+			else tr("Щит [E]"),
 		if b.cd > 0 then 1 else 3,
 		"guard",
 		nil,
@@ -817,87 +1144,157 @@ local function battle()
 		188,
 		63,
 		if b.running
-			then "Врагов " .. b.remaining
-			elseif b.wave == 3 and B.isBoss(b.n) then "Вызвать босса"
-			else "Начать волну",
+			then tr("Врагов ") .. b.remaining
+			elseif (b.zombie and b.wave == 5) or (b.wave == 3 and B.isBoss(b.n)) then tr(
+				"Вызвать босса"
+			)
+			else tr("Начать волну"),
 		if b.running then 1 else 2,
 		"launch",
 		nil,
 		nil,
 		19
 	)
+	row(nil)
 	local o = b.towers[g.focus or 0]
 	if o then
-		local d = B.cards[o.card]
+		local d = battleCards()[o.card]
 		local cost = floor(d[3] * o.rank * 0.81)
-		local y = if (o.y - g.y) * g.zoom > 410 then 156 else 517
-		panel(155, y, 920, 81)
-		t(170, y + 6, 378, 31, d[1] .. "   " .. o.rank .. "/3  ·  " .. d[9], 19, gold)
+		local y = if (o.y - g.y) * g.zoom > 410 then 180 else 474
+		panel(65, y, 1150, 81)
+		t(75, y + 6, 385, 31, d[1] .. "   " .. o.rank .. (if b.zombie then "/3" else "/3  ·  " .. d[9]), 19, gold)
 		t(
-			163,
+			75,
 			y + 40,
 			395,
 			28,
-			"Урон "
-				.. floor(d[5] * (1 + 0.77 * (o.rank - 1)))
-				.. "  •  Заряд "
-				.. o.shots
+			"HP "
+				.. o.hp
 				.. "/"
-				.. (d[7] - (p.dog == 8 and 1 or 0)),
+				.. o.max
+				.. (
+					if b.zombie
+						then "  " .. d[9]
+						else tr("   Урон ") .. floor(d[5] * (1 + 0.77 * (o.rank - 1))) .. tr(
+							"  •  Заряд "
+						) .. o.shots .. "/" .. (d[7] - (p.dog == 8 and 1 or 0))
+				),
 			17
 		)
 		button(
-			569,
+			472,
 			y + 14,
 			240,
 			49,
-			if o.rank < 3 then "Улучшить  " .. cost else "Максимум",
+			if o.rank < 3 then tr("Улучшить  ") .. cost else tr("Максимум"),
 			2,
 			"upgrade",
 			g.focus,
-			nil,
+			o.id,
 			19
 		)
-		button(819, y + 14, 234, 49, "Продать  +" .. floor(o.paid * 0.65), 6, "sell", g.focus, nil, 19)
+		local costRepair = math.ceil((o.max - o.hp) * 0.16)
+		button(
+			722,
+			y + 14,
+			220,
+			49,
+			if costRepair > 0 then tr("Ремонт  ") .. costRepair else tr("Исправна"),
+			if costRepair > 0 then 3 else 1,
+			"repair",
+			g.focus,
+			o.id,
+			19
+		)
+		button(
+			952,
+			y + 14,
+			245,
+			49,
+			tr("Продать  +") .. floor(o.paid * 0.65 * o.hp / o.max),
+			6,
+			"sell",
+			g.focus,
+			o.id,
+			19
+		)
 	elseif g.build then
+		row("bottom")
 		panel(360, 545, 560, 48)
-		t(364, 547, 552, 42, "Выбери место. Повторный выбор — отмена", 18)
+		t(
+			364,
+			547,
+			552,
+			42,
+			if b.zombie
+				then (if g.build > 2
+					then tr("Ставь на дорогу")
+					else tr("Ставь рядом с дорогой"))
+				else tr("Выбери место. Повторный выбор — отмена"),
+			18
+		)
 	elseif not b.running and b.wave == 1 and #b.towers == 0 then
+		row("bottom")
 		panel(104, 536, 754, 58)
 		t(
 			109,
 			536,
 			744,
 			53,
-			"Выбери карту внизу и поставь защиту вдоль дороги",
+			if b.zombie
+				then tr("Оружие у дороги, преграды на дороге")
+				else tr(
+					"Выбери карту внизу и поставь защиту вдоль дороги"
+				),
 			20
 		)
 	elseif b.chat ~= "" then
-		panel(24, 537, 489, 58)
-		A.dog(62, 564, 2.4, p.dog, p.hat, p.scarf)
-		t(97, 538, 403, 51, b.chat, 17)
+		row("bottom")
+		panel(753, 537, 489, 58)
+		if b.zombie then
+			A.draw("ranger", 797, 584, 1.42)
+		else
+			A.dog(791, 564, 2.4, p.dog, p.hat, p.scarf)
+		end
+		t(826, 538, 403, 51, tr(b.chat), 17)
 	end
 end
 local function dialog()
 	g.buttons = {}
-	r(0, 0, 1280, 720, "13152A", 0.25)
+	fill("13152A", 0.25)
 	if g.help then
 		panel(206, 85, 868, 545)
-		t(220, 107, 840, 52, "Справочник", 32, gold)
-		local lines = {
-			"100 уровней • 10 регионов • Босс на каждом пятом уровне",
-			"Покупай карты за золото. На постройки тратятся монеты боя.",
-			"1–4 — выбрать карту. Нажми на свободное место, чтобы построить.",
-			"Нажми на башню, чтобы улучшить её или продать.",
-			"F — отпугнуть врагов. E — щит. Включай его перед ударом босса.",
-			"Камера — мышь, колесо, стрелки или WASD. Home — обзор.",
-			"Пробел — старт или пауза. F11 — полный экран Roblox на ПК.",
-			"Капитан со звездой с 7-го уровня бьёт издали. Прикройся щитом.",
-		}
+		t(220, 107, 840, 52, tr("Справочник"), 32, gold)
+		local lines = if b and b.zombie
+			then B.zHelp
+			else {
+				tr(
+					"100 уровней • 10 регионов • Босс на каждом пятом уровне"
+				),
+				tr(
+					"Покупай карты за золото. На постройки тратятся монеты боя."
+				),
+				tr(
+					"1–4 — выбрать карту. Нажми на свободное место, чтобы построить."
+				),
+				tr("Нажми на башню для ремонта, улучшения или продажи."),
+				tr(
+					"F — отпугнуть врагов. E — щит. Включай его перед ударом босса."
+				),
+				tr("Камера — мышь, колесо, стрелки или WASD. Home — обзор."),
+				tr(
+					"Пробел — старт или пауза. F11 — полный экран Roblox на ПК."
+				),
+				tr(
+					"Крушила и Искрогрыз ломают башни. Щит блокирует их удар."
+				),
+			}
 		for i, s in ipairs(lines) do
 			t(230, 137 + i * 43, 820, 38, s, 19)
 		end
-		button(462, 536, 355, 60, "Понятно", 2, "close")
+		button(270, 536, 224, 60, if g.sound then tr("Звук вкл.") else tr("Звук выкл."), 3, "sound")
+		button(514, 536, 185, 60, if g.en then "Русский" else "English", 3, "lang")
+		button(720, 536, 285, 60, tr("Понятно"), 2, "close")
 	elseif b then
 		panel(335, 125, 610, 470)
 		t(
@@ -906,34 +1303,173 @@ local function dialog()
 			583,
 			65,
 			if b.paused
-				then "Пауза"
+				then tr("Пауза")
+				elseif b.zombie then (if b.over == "won"
+					then tr("Блокпост выстоял!")
+					else tr("Заражённые прорвались"))
 				elseif b.over == "won" then (if b.n == 100
-					then "Кампания пройдена!"
-					else "Победа!")
-				else "Крепость пала",
+					then tr("Кампания пройдена!")
+					else tr("Победа!"))
+				else tr("Крепость пала"),
 			34,
 			gold
 		)
-		t(350, 218, 580, 51, B.zones[B.zone(b.n)][1] .. "   •   Уровень " .. b.n, 22)
+		t(
+			350,
+			218,
+			580,
+			51,
+			if b.zombie
+				then tr("Зомби  •  Волна ") .. b.wave .. "/5"
+				else B.zones[B.zone(b.n)][1] .. tr("   •   Уровень ") .. b.n,
+			22
+		)
 		if b.over == "won" then
 			for j = 1, 3 do
 				A.star(541 + j * 50, 295, 4, j <= b.stars)
 			end
-			t(354, 331, 570, 38, "+" .. b.reward .. " золота", 25, gold)
-			if b.n < 100 then
-				button(415, 389, 450, 60, "Следующий уровень", 2, "start", b.n + 1)
+			t(
+				354,
+				331,
+				570,
+				38,
+				if b.zombie
+					then tr("Жетоны за волны") .. "   +" .. b.earned
+					else "+" .. b.reward .. tr(" золота"),
+				25,
+				gold
+			)
+			if b.zombie then
+				button(415, 389, 450, 60, tr("Повторить"), 2, "zombie")
+			elseif b.n < 100 then
+				button(415, 389, 450, 60, tr("Следующий уровень"), 2, "start", b.n + 1)
 			end
 		else
-			if b.paused then button(415, 294, 450, 60, "Продолжить", 2, "pause") end
-			button(415, 385, 450, 60, "Повторить", 3, "start", b.n)
+			if b.paused then button(415, 294, 450, 60, tr("Продолжить"), 2, "pause") end
+			button(415, 385, 450, 60, tr("Повторить"), 3, if b.zombie then "zombie" else "start", b.n)
 		end
-		button(415, 474, 450, 60, "На карту", 1, "map")
+		button(
+			415,
+			474,
+			450,
+			60,
+			if b.zombie then tr("В штаб зомби") else tr("На карту"),
+			1,
+			if b.zombie then "leaveHQ" else "map"
+		)
 	end
 end
+local function vista(area, x, y, s)
+	if g.image then
+		A.draw("vista" .. area, x, y, s)
+	else
+		-- With EditableImage disabled a whole scene of pixel spans would exhaust the UI pool.
+		r(x, y, s * 320, s * 180, ({ "283C53", "6792AB", "965244" })[area])
+		for j = 0, 5 do
+			r(x, y + j * 8 * s, 320 * s, 9 * s, ({ "201C44", "173A55", "8A3845" })[area], j * 0.1)
+		end
+		A.oval(x + 246 * s, y + 28 * s, 12 * s, 12 * s, "FFDE94")
+		for j = 1, 36 do
+			local h = 5 + j * 13 % 21
+			r(x + (j - 1) * 8.8 * s, y + (54 - h) * s, 10 * s, h * s, "213048")
+		end
+		local path = B.path(B.sectors[area][2])
+		for j, q in ipairs(path) do
+			local u, v = B.projectWatch(q.x, q.y)
+			local k = (v - 101) * s / 7
+			A.oval(x + u * s / 2.25, y + v * s / 2.25, k, math.max(1, k * 0.41), "494C61", 5)
+		end
+	end
+end
+local function hq()
+	local a = g.sector or p.sector
+	local i = g.armPick or p.arm
+	local z = B.sectors[a]
+	local d = B.arms[i]
+	local active = i == p.arm
+	local owned = table.find(p.arms, i)
+	fill("0F172B")
+	if g.image then
+		vista(a, 0, 0, 4)
+		fill("080F20", 0.12)
+	end
+	panel(32, 23, 1216, 80)
+	button(43, 32, 158, 60, tr("НАЗАД"), 3, "back")
+	t(329, 30, 622, 60, tr("ШТАБ") .. "  /  " .. tr("ЗОМБИ"), 32, "9CFBCA")
+	t(985, 30, 250, 60, tr("ЖЕТОНЫ") .. "  " .. p.tokens, 24, gold)
+	panel(32, 132, 596, 433)
+	panel(652, 132, 596, 433)
+	r(44, 144, 572, 7, "8FF3BD")
+	r(664, 144, 572, 7, d[8])
+	t(52, 151, 234, 50, tr("ЛОКАЦИЯ") .. "  " .. a .. " / 3", 21)
+	t(406, 151, 192, 50, z[4], 21, ({ "8BFABA", "FFD465", "FF8A65" })[a])
+	vista(a, 50, 201, 1.75)
+	r(50, 446, 560, 71, "221D32")
+	r(50, 446, 560, 101, "312639")
+	A.draw("dead" .. (if a == 3 then 14 else 1) .. "f" .. (floor(time * 3) % 2), 541, 430, 4.6)
+	t(50, 451, 560, 51, z[1], 31)
+	t(50, 502, 560, 41, z[3] .. "  •  +" .. z[6] .. " " .. tr("за волну"), 20, gold)
+	t(674, 151, 247, 50, tr("ОРУЖЕЙНАЯ"), 21)
+	t(1059, 151, 160, 50, i .. " / 6", 21, "9BADC9")
+	r(669, 201, 561, 126, "151D31")
+	A.draw("side" .. i, 950, 262, 4)
+	for _, k in ipairs({ -1, 1 }) do
+		button(if k < 0 then 62 else 539, 296, 60, 78, if k < 0 then "‹" else "›", 1, "location", k, nil, 34)
+		button(if k < 0 then 681 else 1157, 228, 60, 74, if k < 0 then "‹" else "›", 1, "browse", k, nil, 34)
+	end
+	t(670, 330, 561, 39, d[1], 27, d[8])
+	t(670, 369, 561, 29, d[7], 18)
+	for j, label in ipairs({ tr("УРОН"), tr("ВЫСТР./С"), tr("МАГАЗИН") }) do
+		local u = 679 + (j - 1) * 180
+		t(u, 406, 178, 30, label, 16, "ABC2DF")
+		t(u, 433, 178, 37, ({ d[3], string.format("%.1f", 1 / d[4]), d[5] })[j], 24)
+	end
+	for j = 1, 6 do
+		local x = 671 + (j - 1) * 94
+		panel(x, 483, 87, 63, if j == i then 3 elseif table.find(p.arms, j) then 2 else 1)
+		hit(x, 483, 87, 63, "browseTo", j)
+		A.draw("side" .. j, x + 44, 513, 1.07)
+	end
+	button(32, 585, 596, 91, tr("ВЫЛАЗКА") .. "  ›", 2, "zombie", a, nil, 30)
+	button(
+		652,
+		585,
+		596,
+		91,
+		if active
+			then tr("В РУКАХ")
+			elseif owned then tr("ВЗЯТЬ")
+			else tr("КУПИТЬ") .. "   " .. d[2],
+		if active then 1 else 4,
+		"equipArm",
+		i,
+		nil,
+		27
+	)
+end
+local function splash()
+	fill("101A32")
+	for j = 1, 84 do
+		r(j * 173 % 1280, (j * 457 + 22 * time) % 720, 3, 3, if j % 5 == 0 then "6488AB" else "20355A")
+	end
+	A.draw("crest", 640, 224, 3.13)
+	A.draw("dog1s1", 640, 217, 6.65)
+	t(225, 346, 830, 104, tr("МОПС"), 76, gold)
+	t(225, 447, 830, 67, tr("НА СТРАЖЕ"), 49, white)
+	r(423, 555, 434, 18, ink)
+	r(426, 558, 428 * min(1, time / 1.35), 12, "88F9BD")
+	t(402, 582, 476, 57, tr("Загрузка…"), 23, "94B8D5")
+end
+
 function V.draw(state, rect, text)
 	g = state
+	B = if g.en then en else ru
+	viewport = g.viewport or standard
+	r_fill = rect
+	baseText = text
 	p = g.profile
 	b = g.b
+	if b and b.zombie then p = { deck = { 1, 2, 3, 4 }, dog = 0, mods = {} } end
 	time = g.time
 	r = rect
 	t = text
@@ -941,22 +1477,28 @@ function V.draw(state, rect, text)
 	panel = A.panel
 	box = A.box
 	g.buttons = {}
-	if b then
+	if g.loading then
+		splash()
+		return
+	elseif b then
 		battle()
+	elseif g.screen == "hq" then
+		hq()
 	elseif g.screen == "map" then
 		map()
 	else
 		local bg = g.scene
 			and g.scene("region" .. g.region, function()
-				return Scene.map(g.region, points)
+				return Scene.map(g.region, lowPoints[g.region])
 			end)
 		if bg then
-			g.image(bg, 0, 0, 1280, 720)
-			r(0, 0, 1280, 720, "151332", 0.2)
+			skyImage(bg)
+			fill("151332", 0.2)
 		else
 			backdrop(g.region)
-			r(0, 0, 1280, 720, "172347", 0.23)
+			fill("172347", 0.23)
 		end
+		A.bind(r, g.image, time)
 		if g.screen == 3 then
 			pets()
 		elseif g.screen == 4 then
@@ -965,10 +1507,11 @@ function V.draw(state, rect, text)
 			shop()
 		end
 	end
+	row(nil)
 	if g.help or b and (b.paused or b.over ~= "") then dialog() end
 	if time < g.untilTime and g.msg ~= "" then
 		panel(351, 89, 578, 50)
-		t(359, 89, 562, 46, g.msg, 18, gold)
+		t(359, 89, 562, 46, tr(g.msg), 18, gold)
 	end
 end
 return V

@@ -1,5 +1,9 @@
 -- Palette-indexed sprites are embedded in the place. No HTTP or asset IDs.
 local source = if game then require(script.Parent:WaitForChild("Sprites")) else require("./Sprites")
+local extras = if game then require(script.Parent:WaitForChild("Icons")) else require("./Icons")
+for k, d in pairs(extras) do
+	source[k] = d
+end
 local scenery = if game then require(script.Parent:WaitForChild("Landmarks")) else require("./Landmarks")
 for k, d in pairs(scenery) do
 	source[k] = d
@@ -94,8 +98,30 @@ for i = 1, 20 do
 	P.variant(
 		"chief" .. i,
 		"boss" .. j,
-		{ [skin] = if i % 2 == 0 then P.mix(a[4], "FFE399", 0.18) else skin, ["543526"] = a[5], ["293762"] = a[5], ["3B194C"] = a[5] }
+		{
+			[skin] = if i % 2 == 0 then P.mix(a[4], "FFE399", 0.18) else skin,
+			["543526"] = a[5],
+			["293762"] = a[5],
+			["3B194C"] = a[5],
+		}
 	)
+end
+-- Flatten a sideways final pose in the atlas, so bodies cost only one blit each.
+for i = 1, 15 do
+	if i == 7 then continue end
+	local base = P.library["mob" .. i .. "f0"]
+	local dst = buffer.create(base.w * base.h * 4)
+	for y = 0, base.h - 1 do
+		for x = 0, base.w - 1 do
+			local src = 4 * (y * base.w + x)
+			local at = 4 * ((base.w - x - 1) * base.h + y)
+			for k = 0, 3 do
+				buffer.writeu8(dst, at + k, buffer.readu8(base.pixels, src + k) * 0.72)
+			end
+		end
+	end
+	local name = "down" .. i
+	P.library[name] = { name = name, w = base.h, h = base.w, u = base.h / 2, v = base.w / 2, pixels = dst }
 end
 function P.atlas()
 	local sprites = {}

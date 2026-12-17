@@ -26,6 +26,7 @@ const { chromium } = require("playwright"),
     const click = (x, y) => page.mouse.click(x * 2, y * 2);
     const key = (k) => page.keyboard.press(k);
     await page.evaluate("document.fonts.ready");
+    await page.waitForFunction("logoTime===0");
     await click(690, 26);
     await check('mode==="settings"');
     await click(504, 118);
@@ -37,6 +38,7 @@ const { chromium } = require("playwright"),
     await click(360, 350);
     await check("!mode");
     await page.reload();
+    await page.waitForFunction("logoTime===0");
     await check("profile.res===720&&profile.quality===0&&profile.limit===90");
     await click(636, 371);
     await check('scene==="battle"&&game.n===1');
@@ -62,6 +64,7 @@ const { chromium } = require("playwright"),
     await run("game.wave=3;game.units=[];game.queue=[];update(.06);render()");
     await check('mode==="end"&&game.over==="won"&&profile.level===2');
     await page.reload();
+    await page.waitForFunction("logoTime===0");
     await check("profile.stars[0]>0&&profile.gold===41");
     await run('profile.level=100;profile.gold=15000;go("shop");render()');
     await click(614, 143);

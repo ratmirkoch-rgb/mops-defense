@@ -37,12 +37,16 @@ const dictionary = JSON.parse(read("en.json"));
 const parts = [
   "book",
   "engine",
+  "zombies",
   "art",
+  "night-art",
   "language",
   "interface",
   "landscape",
   "sound",
   "phone",
+  "watch-art",
+  "watch",
   "play",
 ].map((name) => read(name + ".js"));
 for (const code of parts) {

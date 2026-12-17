@@ -50,52 +50,6 @@ function zoom(z, x = W / 2, y = H / 2) {
   camera.z = clamp(z, 1, 3.35);
   pan(u - x / sx(), v - y / sy());
 }
-function clearing(x, y, r) {
-  if (portrait) [x, y] = unplane(x, y);
-  return !game.path.some((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < r * r);
-}
-function details() {
-  for (let j = 0; j < 60; j++) {
-    let x = R(map.width - 30),
-      y = R(2) ? 31 + R(39) : map.height - 80 + R(43);
-    if (stage < 5 || stage > 8) oak(x, y, 0.8 + rnd() * 0.6, stage > 8 ? 2 : 0);
-    else pine(x, y, 1.12 + rnd() * 0.63, 1);
-  }
-  landmarks(false);
-  for (let [u, v] of [
-    [0.092, 0.489],
-    [0.205, 0.334],
-    [0.268, 0.61],
-    [0.372, 0.737],
-    [0.41, 0.486],
-    [0.502, 0.315],
-    [0.545, 0.661],
-    [0.633, 0.419],
-    [0.709, 0.729],
-    [0.798, 0.268],
-    [0.859, 0.729],
-    [0.974, 0.36],
-  ]) {
-    if (clearing(u * 1920, v * 1080, 115))
-      habitat(
-        round(u * map.width),
-        round(v * map.height),
-        0.85 + rnd() * 0.63,
-        region,
-      );
-  }
-  for (let j = 0; j < 90; j++) {
-    const x = 12 + R(map.width - 50),
-      y = 92 + R(map.height - 208);
-    if (clearing((x * 1920) / map.width, (y * 1080) / map.height, 69)) {
-      el(x, y, 5, 2, "#16173355");
-      b(x, y - 5, 2, 5, cream);
-      el(x + 1, y - 5, 4, 2, "#9c254e");
-      b(x - 2, y - 7, 6, 2, "#f8583c");
-      b(x, y - 7, 2, 1, cream);
-    }
-  }
-}
 function relic(i, x, y) {
   const data = relics[i - 1],
     color = [
@@ -145,16 +99,26 @@ function relic(i, x, y) {
     b(x, y + 6, 2, 2, cream);
   }
 }
-function start(n) {
+function start(n, zombie = false) {
   if (n > profile.level) return;
   go("battle");
-  level = n;
+  if (!zombie) level = n;
   chapter = region = zone(n);
   stage = [1, 3, 5, 4, 9, 2, 11, 7, 10, 12][region];
   keep = profile.rank + 1;
-  game = new Battle(n, profile).prepare();
+  game = (
+    zombie
+      ? new NightWatch(profile.sector, profile.arm)
+      : new Battle(n, profile)
+  ).prepare();
   nextSound.clear();
   game.onSound = battleSound;
+  if (zombie)
+    game.onTokens = (pay) => {
+      profile.tokens = min(99999999, profile.tokens + pay);
+      save();
+      if (!game.over) tell(tr("Жетоны") + "  +" + pay);
+    };
   game.onDefeat = fall;
   game.fallen = [];
   camera.x = camera.y = stepAcc = 0;
@@ -236,7 +200,7 @@ function effects() {
       c.globalAlpha = 1;
     } else if (f.kind === "dmg") label("−" + f.u, x, y - 22 * a, 11, k);
     else if (f.kind === "surge")
-      label(book.cards[f.u][9], x, y - 14 * a, 10, gold);
+      label(fieldCards()[f.u][9], x, y - 14 * a, 10, gold);
     else {
       if (f.kind === "ruins") {
         el(x, y, 17, 5, "#3829389a");
@@ -272,6 +236,10 @@ function bar(x, y, w, frac, col) {
   b(x + 1, y + 1, round((w - 2) * clamp(frac, 0, 1)), 1, "#ffffff48");
 }
 function paintUnit(e) {
+  if (game?.zombie)
+    return icon(0, 0, e.i === 7 ? 2.45 : e.i === 14 ? 1.36 : 1, () =>
+      walker(e.i, floor(e.age * 6 + e.id) % 2),
+    );
   const j = e.i === 14 ? 3 : e.i === 15 ? 0 : e.i - 1;
   enemyArt({ ...e, x: 0, y: 0, i: j, rage: e.phase === 2 });
   if (e.i === 14) {
@@ -400,7 +368,7 @@ function field() {
     w = W * z,
     h = H * z;
   let bg = map;
-  if (profile.quality >= 2 && profile.lights) {
+  if (!game.zombie && profile.quality >= 2 && profile.lights) {
     if (illuminate === undefined) illuminate = lighting();
     if (illuminate) bg = illuminate();
   }
@@ -408,17 +376,9 @@ function field() {
   c.save();
   c.translate(dx, dy);
   c.scale(w / map.width, h / map.height);
-  landmarks(true);
-  for (let j = 0; j < 21; j++)
-    b(
-      29 + j * 3,
-      map.height * 0.43 + sin(j) * 15,
-      5 + sin(clock * 2 + j) * 3,
-      1,
-      "#c6f6ffaa",
-    );
+  if (!game.zombie) landmarks(true);
   c.restore();
-  if (profile.lights && profile.quality === 3) {
+  if (!game.zombie && profile.lights && profile.quality === 3) {
     for (let j = 0; j < 5; j++) {
       const x = (j * 271 + sin(clock * 0.18) * 42) % W;
       c.beginPath();
@@ -432,6 +392,23 @@ function field() {
   }
   if (profile.particles) {
     let n = [12, 34, 70, 122][profile.quality];
+    if (game.zombie) {
+      for (let j = 0; j < n; j++) {
+        const x = (j * 227 - ((clock * 33) % W) + W) % W,
+          y = (j * 79 + clock * 156) % H;
+        if (game.sector === 2) {
+          b(x, (j * 97 + clock * 43) % H, 2, 2, "#dff6ffaf");
+          continue;
+        }
+        if (game.sector === 3) {
+          b(W - x, H - ((j * 73 + clock * 59) % H), 3, 1, "#ffd76fab");
+          continue;
+        }
+        b(x, y, 1, 3, "#a3d8fc50");
+        b(x - 1, y + 3, 1, 2, "#a3d8fc2d");
+      }
+      n = 0;
+    }
     for (let i = 1; i <= n; i++) {
       const x = (i * 139 + clock * 4 + 10 * sin(clock + i * 5)) % W,
         y =
@@ -474,20 +451,26 @@ function field() {
     mouse[1] > (portrait ? 90 : 51) &&
     mouse[1] < H - (portrait ? 126 : 61)
   ) {
-    const [x, y] = spot(...mouse);
+    let [x, y] = spot(...mouse);
+    const plan = game.zombie ? game.plot(selected, x, y) : null;
+    if (plan) ({ x, y } = plan);
     drawCircle(
       x,
       y,
       game.range({ card: selected, rank: 1 }),
-      game.free(x, y) && game.coins >= book.cards[selected][3],
+      (game.zombie ? !!plan : game.free(x, y)) &&
+        game.coins >= fieldCards()[selected][3],
     );
-    icon(mouse[0], mouse[1], z * 1.3, () => weapon(selected - 1, 0, 0));
+    if (game.zombie)
+      icon(...screenPoint(x, y), z * 0.87, () => nightGun(selected));
+    else icon(mouse[0], mouse[1], z * 1.3, () => weapon(selected - 1, 0, 0));
   }
   for (let t of game.towers) {
     const [x, y] = screenPoint(t.x, t.y);
     if (x < -50 * z || x > W + 50 * z || y < 0 || y > H + 45 * z) continue;
     icon(x, y, z * 0.75, () => {
       el(7, 3, 19, 6, "#27163750");
+      if (game.zombie) return nightGun(t.card, t.rank);
       tower({ ...t, x: 0, y: 0, type: t.card - 1, level: t.rank });
       rect(-15, 5, 31, 5, ink);
       const k = game.charge(t.card);
@@ -518,10 +501,17 @@ function field() {
   }
   building = true;
   icon(tx, ty, z * 0.8, () => {
+    if (game.zombie) return icon(0, 0, 1.17, checkpoint);
     c.translate(-610, -238);
     baseArt();
   });
   building = false;
+  if (game.zombie && sin(clock * 6) > 0) {
+    const x = tx - 23 * z,
+      y = ty - 56 * z;
+    glow(x, y, 18 * z, "#ff3524", 0.7);
+    b(x - 2 * z, y - 2 * z, 4 * z, 3 * z, "#fff9b8");
+  }
   if (game.guard > 0) {
     glow(tx, ty - 23 * z, 66 * z, "#41deff", 0.56);
     c.strokeStyle = "#b2ffff";
@@ -545,7 +535,7 @@ function field() {
 function cardSelect(i) {
   focus = null;
   selected = selected === i ? 0 : i;
-  if (selected && game.coins < book.cards[i][3])
+  if (selected && game.coins < fieldCards()[i][3])
     tell(tr("Не хватает монет боя"));
 }
 function ability(f) {
@@ -573,7 +563,7 @@ function turretMenu(t) {
     panel(x, y, 506, 43);
     btn(x, y, 506, 43, () => {});
     label(
-      book.cards[t.card][1] + "  ·  " + t.rank + "/3",
+      fieldCards()[t.card][1] + "  ·  " + t.rank + "/3",
       x + 12,
       y + 12,
       10,
@@ -638,13 +628,17 @@ function hud() {
   label(g.hp + "/" + g.maxHP, 42, 24, 11, cream, "left");
   icon(111, 24, 1.56, () => coin(0, 0));
   label(g.coins, 123, 24, 12, gold, "left");
-  label(tr("Волна ") + g.wave + "/3", 192, 24, 9.5);
+  label(tr("Волна ") + g.wave + (g.zombie ? "/5" : "/3"), 192, 24, 9.5);
   const boss = g.units.find((e) => e.i === 7),
     alarm = g.units.find((e) => e.cast > 0);
   panel(M - 121, 8, 242, 35);
   if (boss) {
     label(
-      book.boss[g.n / 5][1] + "   " + Math.ceil(boss.hp) + " / " + boss.life,
+      (g.zombie ? tr("Титан") : book.boss[g.n / 5][1]) +
+        "   " +
+        Math.ceil(boss.hp) +
+        " / " +
+        boss.life,
       M,
       20,
       11,
@@ -653,7 +647,9 @@ function hud() {
     bar(M - 102, 29, 204, boss.hp / boss.life, "#ff434b");
   } else
     label(
-      tr("Уровень ") + g.n + "   ·   " + book.zones[region + 1][1],
+      g.zombie
+        ? tr("Зомби") + "  •  " + book.sectors[g.sector][0]
+        : tr("Уровень ") + g.n + "   ·   " + book.zones[region + 1][1],
       M,
       24,
       12,
@@ -677,7 +673,11 @@ function hud() {
     label(
       g.guard > 0
         ? tr("Щит активен")
-        : (alarm.i === 7 ? book.boss[g.n / 5][2] : tr("Удар")) +
+        : (alarm.i === 7
+            ? g.zombie
+              ? tr("Рёв")
+              : book.boss[g.n / 5][2]
+            : tr("Удар")) +
             " · " +
             alarm.cast.toFixed(1) +
             tr(" с  •  Щит [E]"),
@@ -685,16 +685,18 @@ function hud() {
       57,
       11,
     );
-  } else if (!g.running && !focus) {
+  } else if ((!g.running || (g.zombie && selected)) && !focus) {
     panel(M - 160, 47, 320, 24);
     label(
-      g.n >= 9
-        ? tr("Искрогрыз бьёт издалека. Щит [E] защитит постройки")
-        : g.n >= 3
-          ? tr("Крушила ломает постройки. Следи за красным пунктиром")
-          : g.wave > 1
-            ? tr("Постройки восстановили до 35% прочности")
-            : tr("Выбери карту внизу и поставь оборону у тропы"),
+      g.zombie
+        ? nightHint(selected)
+        : g.n >= 9
+          ? tr("Искрогрыз бьёт издалека. Щит [E] защитит постройки")
+          : g.n >= 3
+            ? tr("Крушила ломает постройки. Следи за красным пунктиром")
+            : g.wave > 1
+              ? tr("Постройки восстановили до 35% прочности")
+              : tr("Выбери карту внизу и поставь оборону у тропы"),
       M,
       58,
       9.6,
@@ -724,7 +726,14 @@ function hud() {
     );
     uiButton(x, y + h + 3, w, 24, tr("Вся карта [C]"), () => zoom(1), 0, 10);
   }
-  if (g.chat > 0 && !focus && !selected && camera.z === 1 && !ttl) {
+  if (
+    !g.zombie &&
+    g.chat > 0 &&
+    !focus &&
+    !selected &&
+    camera.z === 1 &&
+    !ttl
+  ) {
     const a = quips[g.speech] || [tr("А я говорил, домик надо страховать!")];
     let x = W - 136,
       y = H - 94;
@@ -733,7 +742,7 @@ function hud() {
     label(a[(g.n + g.id + g.towers.length) % a.length], x + 11, y + 12, 9.1);
   }
   const y = H - 59,
-    d = min(128, floor((W - 320) / 4)),
+    d = min(128, floor((W - 336) / 4)),
     u = M - 2 * d - 65;
   panel(9, y, W - 18, 51);
   btn(9, y, W - 18, 51, () => {});
@@ -741,9 +750,15 @@ function hud() {
     let cd = f ? g.gas : g.shieldCD,
       x = f ? 15 : W - 230;
     uiButton(x, y + 6, 86, 38, "", () => ability(f), cd > 0 ? 4 : f ? 2 : 5);
-    if (f) gas(x + 19, y + 24, 1.55);
+    if (f && g.zombie) icon(x + 18, y + 37, 0.95, ranger);
+    else if (f) gas(x + 19, y + 24, 1.55);
     else crest("shield", x + 19, y + 23, 1.62);
-    label(f ? tr("Пук [F]") : tr("Щит [E]"), x + 55, y + 17, 10);
+    label(
+      f ? (g.zombie ? tr("Налёт [F]") : tr("Пук [F]")) : tr("Щит [E]"),
+      x + (g.zombie && f ? 53 : 55),
+      y + 17,
+      g.zombie && f ? 8.7 : 10,
+    );
     label(
       cd > 0 ? Math.ceil(cd) + tr(" сек") : tr("Готов"),
       x + 55,
@@ -752,9 +767,9 @@ function hud() {
       gold,
     );
   }
-  profile.deck.forEach((i, j) => {
+  game.p.deck.forEach((i, j) => {
     let x = u + j * d,
-      a = book.cards[i],
+      a = fieldCards()[i],
       on = selected === i;
     uiButton(
       x,
@@ -767,12 +782,12 @@ function hud() {
     );
     buttons.at(-1).card = i;
     if (on) b(x + 4, y + 3, d - 12, 2, "#ffe560");
-    icon(x + 19, y + 24, 1.35, () => weapon(i - 1, 0, 0));
+    gunIcon(i, x + 19, y + 24, 1.35);
     label(
       a[1],
       x + d / 2 + 12,
       y + 16,
-      9.2,
+      g.zombie ? 8.7 : 9.2,
       on ? cream : "#" + book.colors[a[2]],
     );
     coin(x + d / 2 - 3, y + 30);
@@ -794,13 +809,14 @@ function hud() {
 }
 function back() {
   if (mode === "settings" || mode === "help") mode = oldMode;
-  else if (mode === "end") go("map");
+  else if (mode === "end") game?.zombie ? openHQ() : go("map");
   else if (mode) mode = "";
   else if (scene === "battle") {
     if (focus || selected) {
       focus = null;
       selected = 0;
-    } else mode = "pause";
+    }
+    else mode = "pause";
   } else go("map");
 }
 function overlay() {
@@ -811,6 +827,7 @@ function overlay() {
     y = H / 2;
   if (mode === "settings") return options();
   if (mode === "help") {
+    if (game?.zombie) return nightHelp(x, y);
     if (portrait) return phoneHelp();
     panel(x - 240, y - 167, 480, 334);
     label(tr("Как играть"), x, y - 139, 20, gold);
@@ -850,7 +867,15 @@ function overlay() {
     won = game.over === "won";
   panel(x - 161, y - 123, 322, 246);
   label(
-    end ? (won ? tr("Победа!") : tr("Крепость пала")) : tr("Пауза"),
+    end && game.zombie
+      ? won
+        ? tr("Блокпост выстоял!")
+        : tr("Заражённые прорвались")
+      : end
+        ? won
+          ? tr("Победа!")
+          : tr("Крепость пала")
+        : tr("Пауза"),
     x,
     y - 94,
     21,
@@ -860,11 +885,14 @@ function overlay() {
     if (won) {
       for (let i = 0; i < 3; i++)
         star(x - 41 + i * 41, y - 57, 3, i < game.stars);
-    } else puppy(x, y - 59, 1.1);
+    } else if (game.zombie) icon(x, y - 38, 1.3, ranger);
+    else puppy(x, y - 59, 1.1);
     label(
-      won
-        ? tr("Уровень ") + game.n + "   ·   +" + game.reward + tr(" золота")
-        : tr("Защити постройки щитом [E]"),
+      game.zombie
+        ? tr("Зомби  •  Волна ") + game.wave + "/5"
+        : won
+          ? tr("Уровень ") + game.n + "   ·   +" + game.reward + tr(" золота")
+          : tr("Защити постройки щитом [E]"),
       x,
       y - 23,
       13,
@@ -874,16 +902,32 @@ function overlay() {
       y + 1,
       240,
       35,
-      won && game.n < 100 ? tr("Следующий уровень") : tr("Ещё раз"),
-      () => start(game.n + (won && game.n < 100 ? 1 : 0)),
+      !game.zombie && won && game.n < 100
+        ? tr("Следующий уровень")
+        : tr("Ещё раз"),
+      () =>
+        game.zombie
+          ? start(1, true)
+          : start(game.n + (!game.zombie && won && game.n < 100 ? 1 : 0)),
       2,
       13,
     );
-    uiButton(x - 120, y + 44, 240, 35, tr("На карту"), () => go("map"), 5, 13);
+    uiButton(
+      x - 120,
+      y + 44,
+      240,
+      35,
+      game.zombie ? tr("В штаб") : tr("На карту"),
+      game.zombie ? openHQ : () => go("map"),
+      5,
+      13,
+    );
     label(
-      won && game.n === 100
-        ? tr("Все сто уровней пройдены!")
-        : tr("Лучший результат сохраняется"),
+      game.zombie
+        ? tr("Жетоны за волны") + "   +" + game.earned
+        : won && game.n === 100
+          ? tr("Все сто уровней пройдены!")
+          : tr("Лучший результат сохраняется"),
       x,
       y + 98,
       10,
@@ -892,8 +936,11 @@ function overlay() {
     for (let [i, [t, fn]] of [
       [tr("Продолжить"), back],
       [tr("Настройки"), () => openOverlay("settings")],
-      [tr("Начать заново"), () => start(game.n)],
-      [tr("Выйти на карту"), () => go("map")],
+      [tr("Начать заново"), () => start(game.n, game.zombie)],
+      [
+        game.zombie ? tr("В штаб зомби") : tr("Выйти на карту"),
+        game.zombie ? openHQ : () => go("map"),
+      ],
     ].entries())
       uiButton(x - 120, y - 64 + i * 43, 240, 37, t, fn, [2, 5, 0, 1][i], 13);
   }
@@ -903,7 +950,9 @@ function render() {
   c.imageSmoothingEnabled = false;
   buttons = [];
   labels = [];
-  if (scene === "battle") {
+  if (logoTime > 0) splash(1 - logoTime / 1.35);
+  else if (scene === "hq") hq();
+  else if (scene === "battle") {
     field();
     hud();
   } else if (scene === "map") campaign();
@@ -931,13 +980,14 @@ function render() {
     panel(W / 2 - 144, y, 288, 26);
     label(toast, W / 2, y + 12, 10.5, gold);
   }
-  cv.style.cursor = hit()
-    ? "pointer"
-    : drag?.moved
-      ? "grabbing"
-      : selected
-        ? "crosshair"
-        : "default";
+  cv.style.cursor =
+    hit()
+        ? "pointer"
+        : drag?.moved
+          ? "grabbing"
+          : selected
+            ? "crosshair"
+            : "default";
   out.imageSmoothingEnabled = false;
   out.drawImage(world, 0, 0, cv.width, cv.height);
   const s = cv.width / W;
@@ -974,10 +1024,14 @@ function place() {
   if (mouse[1] < (portrait ? 89 : 45) || mouse[1] > H - (portrait ? 126 : 57))
     return;
   if (selected) {
-    if (game.coins < book.cards[selected][3])
+    if (game.coins < fieldCards()[selected][3])
       return tell(tr("Не хватает монет боя"));
     if (!game.build(selected, x, y))
-      return tell(tr("Здесь занято или слишком близко к краю"));
+      return tell(
+        game.zombie
+          ? nightHint(selected)
+          : tr("Здесь занято или слишком близко к краю"),
+      );
     tone(180, 0.14, 0.06, 411);
     selected = 0;
   } else if (touchUI) {
@@ -1015,6 +1069,11 @@ function touchSpan() {
 }
 cv.onpointerdown = (e) => {
   if (window.gamePortal?.blocked()) return;
+  if (logoTime > 0) {
+    logoTime = 0;
+    render();
+    return;
+  }
   audio();
   point(e);
   if (e.button === 2) {
@@ -1098,7 +1157,7 @@ cv.onpointerup = (e) => {
 };
 cv.onpointercancel = clearTouches;
 cv.onlostpointercapture = (e) => {
-  if (fingers.has(e.pointerId)) clearTouches();
+  if (fingers.has(e.pointerId) || game?.finger === e.pointerId) clearTouches();
 };
 cv.onwheel = (e) => {
   e.preventDefault();
@@ -1110,6 +1169,11 @@ cv.onwheel = (e) => {
 window.onkeydown = (e) => {
   if (window.gamePortal?.blocked() || (window.gamePortal && e.code === "F11"))
     return;
+  if (logoTime > 0) {
+    logoTime = 0;
+    render();
+    if (e.code !== "F11") return;
+  }
   const k = e.code;
   if (k === "F11" || k === "Space") e.preventDefault();
   if (e.repeat) return;
@@ -1124,7 +1188,8 @@ window.onkeydown = (e) => {
   )
     advance();
   else if (!mode && game) {
-    if (/^Digit[1-4]$/.test(k)) cardSelect(profile.deck[Number(k.at(-1)) - 1]);
+    if (/^Digit[1-4]$/.test(k))
+      cardSelect(game.p.deck[Number(k.at(-1)) - 1]);
     if (k === "KeyF" || k === "KeyE") ability(k === "KeyF");
     if (k === "Home" || k === "KeyC") zoom(1);
     if (k === "Equal" || k === "Minus")
@@ -1150,7 +1215,9 @@ function update(dt) {
   ttl -= dt;
   clock += dt;
   globalTime = clock;
-  if (!game || mode) return;
+  if (!game || mode) {
+    return;
+  }
   const dx = +keys.has("KeyD") - keys.has("KeyA"),
     dy = +keys.has("KeyS") - keys.has("KeyW");
   if (dx || dy) {
@@ -1179,7 +1246,7 @@ function update(dt) {
   if (game.over) {
     mode = "end";
     if (game.over === "won") {
-      level = profile.level;
+      if (!game.zombie) level = profile.level;
       save();
       tone(392, 0.6, 0.055, 1556);
     } else tone(174, 0.65, 0.055, 42);
@@ -1193,8 +1260,16 @@ function frame(ms) {
   mark = max(mark + interval, ms + interval * 0.5);
   let dt = min(0.2, (ms - last) / 1000);
   last = ms;
+  if (logoTime > 0) logoTime = max(0, logoTime - dt);
   update(dt);
   window.gamePortal?.sync();
+  render();
+}
+// Render the crest before preparing the map. A tap can skip the intro.
+if (typeof document.fonts?.ready?.then === "function" && !window.gamePortal) {
+  logoTime = 1.35;
+  world.width = W;
+  world.height = H;
   render();
 }
 if (window.gamePortal) window.gamePortal.boot();

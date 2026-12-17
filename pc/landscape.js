@@ -281,6 +281,136 @@ function crossing(x, y, u, v, f) {
     last = [a, d];
   }
 }
+// A small survey balloon and outlying rocks share the campaign palette.
+function airship() {
+  const rim="#473048";
+  line(-12,4,-5,22,rim);line(11,4,5,22,rim);
+  for(let y=-15;y<=15;y++){
+    const r=round(14*Math.sqrt(1-(y/16)**2)*(y>0?1-y*.013:1));
+    b(-r-1,y,2*r+3,1,rim);
+    for(let i=-r;i<=r;i++){
+      const d=(i+1)/(r+1);
+      const bright=d<-.22;
+      const col=abs(d)<.28||abs(d)>.73?
+        (bright?"#ff6745":d>.7?"#a32939":"#df3740"):
+        (bright?"#fff0ae":"#ffc15a");
+      b(i,y,1,1,y>10?"#a53632":col);
+    }
+  }
+  b(-5,-16,11,2,rim);b(-3,-16,6,1,gold);
+  b(-9,-9,3,6,cream);b(-6,-11,3,3,cream);
+  for(let i=-12;i<=12;i++){
+    const y=5+round(1.7*cos(i*.49));
+    b(i,y,1,2,"#8e3f2a");b(i,y,1,1,"#fffca4");
+  }
+  b(-6,13,13,4,rim);b(-5,14,11,2,"#e79736");
+  b(-6,21,12,8,rim);b(-5,22,10,5,"#cd6329");
+  b(-5,22,10,2,"#ffcc6d");b(-3,24,2,3,"#ffac34");
+  b(-5,18,3,3,"#f94941");b(3,18,3,3,"#6afaff");
+}
+function skyRocks(){
+  if(portrait)return;
+  const f=mapScale();
+  for(let [x,y,z] of [[.072,.246,.156],[.922,.204,.12],[.506,.623,.175],[.3,.20,.086],[.728,.166,.074]]){
+    const u=W*x,v=H*y+6*sin(37*x+chapter);
+    c.globalAlpha=.78;
+    stampMap("isle",u,v,f*z);
+    stampMap(chapter===2?"pine":"oak2",u,v-1,z*1.72*f);
+  }
+  c.globalAlpha=1;
+}
+function decorateCoasts(f) {
+  const night=[5,6,9].includes(chapter);
+  const a=book.zones[chapter+1];
+  const moss="#"+a[5],leaf="#"+a[3];
+  const reserved=[],pathPoints=[];
+  for(const i of [4,9]){
+    const [x,y]=nodes[i];
+    reserved.push([x+27*f,y-18*f,19*f,11*f]);
+  }
+  for(let j=1;j<10;j++){
+    const [x,y]=nodes[j-1],[u,v]=nodes[j];
+    for(let k=0;k<=44;k++){
+      const t=k/44,bridge=j===5;
+      const fx=bridge?x+(u-x)*t+(H>W?30*f*sin(t*Math.PI):0):x+(u-x)*t+sin(t*Math.PI)*6*f;
+      const fy=bridge?y+(v-y)*t+(H>W?0:21*f*sin(t*Math.PI)):y+(v-y)*(.5-.5*cos(t*Math.PI));
+      pathPoints.push([fx,fy]);
+      if(!bridge&&k%3===0){
+        b(fx-2*f,fy+(R(8)-4)*f,3*f,f,"#ebad55");
+        b(fx+f,fy+2*f,2*f,f,"#fff3ac");
+      }
+      if(bridge&&H<W&&k>6&&k<39&&k%3===0) {
+        b(fx,fy+8*f,2*f,8*f,"#683836");
+        for(let l=0;l<6;l++)b(fx+(1+l*.5)*f,fy+(9+l)*f,(7-l)*f,f,["#fd5858","#ffdb69","#62dfff"][k/3%3]);
+      }
+    }
+  }
+  for(const [j,isle] of islands.entries()){
+    const [x,y]=j?isle.point(94,-28):isle.point(27,-30);
+    reserved.push([x,y-17*f,31*f,32*f]);
+    for(let u=-115;u<=115;u+=10+R(14)){
+      const [x,y]=isle.point(u,round(75*Math.sqrt(1-(u/151)**2)));
+      if(abs(x-isle.fall[0])<24*f)continue;
+      const depth=10+R(21);
+      for(let d=0;d<depth;d++){
+        const col=d%6<3?leaf:moss;
+        const dx=round(sin(d*.46));
+        b(x+dx*f,y+d*f,2*f,f,moss);
+        if(d%3===0)b(x+(dx+(d%2?-1:1))*f,y+d*f,3*f,2*f,col);
+        if(d===depth-3)b(x+dx*f,y+d*f,2*f,2*f,night?"#70fff8":"#ffd469");
+      }
+    }
+  }
+  for(const [j,isle] of islands.entries()){
+    function claim(x,y,w,h){
+      w*=f;h*=f;
+      if(nodes.some(([u,v])=>abs(u-x)<w+21*f&&abs(v-y)<h+19*f))return false;
+      if(pathPoints.some(([u,v])=>abs(u-x)<w+10*f&&abs(v-y)<h+8*f))return false;
+      if(reserved.some(([u,v,r,d])=>abs(u-x)<r+w&&abs(v-y)<d+h))return false;
+      reserved.push([x,y,w,h]);return true;
+    }
+    const props=["house","farm","well","house","obelisk"];
+    for(const [index,kind] of props.entries()){
+      for(let k=0;k<64;k++){
+        const u=R(237)-118,v=R(103)-45;
+        if((u/134)**2+(v/63)**2>.91)continue;
+        const [x,y]=isle.point(u,v);
+        if(!claim(x,y-5*f,11,10))continue;
+        icon(x,y,.39*f,()=>villageArt(kind,chapter,index+j));
+        break;
+      }
+    }
+    // A grove owns the entire silhouette, including the shadow at its base.
+    const groves=[];
+    for(let k=0;k<200 && groves.length<7;k++){
+      const u=R(271)-135,v=R(121)-59;
+      if((u/141)**2+(v/64)**2>1)continue;
+      const [x,y]=isle.point(u,v);
+      const size=.39+R(19)*.01;
+      const regional=chapter&&groves.length%3===2;
+      if(!claim(x,y-22*size*f,28*size,30*size))continue;
+      groves.push({x,y,size,regional});
+    }
+    for(const [i,{x,y,size,regional}] of groves.sort((a,b)=>a.y-b.y).entries()){
+      if(regional) habitat(x,y,size*f*1.35,chapter);
+      else {
+        el(x+2*f,y,round(10*f),round(3*f),"#261d3859");
+        stampMap(chapter===2||chapter===6?"pine":"oak"+(1+i%3),x,y,size*f);
+      }
+    }
+    for(let i=0;i<77;i++){
+      const u=R(271)-135,v=R(128)-61;
+      if((u/141)**2+(v/65)**2>1)continue;
+      const [x,y]=isle.point(u,v);
+      if(!claim(x,y,3,3))continue;
+      b(x-2*f,y+f,6*f,f,"#231a363e");
+      b(x,y-f,f,3*f,moss);
+      b(x-f,y-2*f,3*f,2*f,[cream,"#ff7b55","#ffdc4c","#ffb5ea"][i%4]);
+      b(x+2*f,y,2*f,f,leaf);
+    }
+  }
+}
+
 function makeAtlas() {
   const prev = c,
     f = mapScale(),
@@ -374,27 +504,6 @@ function makeAtlas() {
     west[chapter % 5],
     east[(chapter + floor(chapter / 5) * 2) % 5],
   ];
-  const trees = [
-    [
-      [-137, -3],
-      [-93, -40],
-      [-58, -47],
-      [-60, 64],
-      [48, 62],
-      [87, 34],
-      [102, 27],
-    ],
-    [
-      [-110, -17],
-      [-71, 37],
-      [-37, -40],
-      [-1, 46],
-      [9, -66],
-      [62, 49],
-      [117, 0],
-      [134, 6],
-    ],
-  ];
   // Give each coast a distinct profile. All map anchors follow the same projection.
   islands = [0, 1].map((j) => {
     const x = portrait
@@ -450,29 +559,7 @@ function makeAtlas() {
   }
   for (let i = 1; i < 10; i++)
     (i === 5 ? crossing : trail)(...nodes[i - 1], ...nodes[i], f);
-  const underArt = (x, y, r) =>
-    nodes.some(([u, v]) => hypot(x - u, y - v) < r * f);
-  for (const [j, a] of islands.entries()) {
-    for (let [i, [u, v]] of trees[j].entries()) {
-      if (chapter) {
-        u += R(17) - 8;
-        v += R(11) - 5;
-      }
-      const [x, y] = a.point(u, v);
-      if (underArt(x, y - 8, 25)) continue;
-      const scale = f * (0.51 + R(24) * 0.01);
-      if (chapter && i % 3 === 1) habitat(x, y, scale * 1.4, chapter);
-      else {
-        el(x + 3, y, round(12 * f), round(4 * f), "#261d3859");
-        stampMap(
-          chapter === 2 || chapter === 6 ? "pine" : "oak" + ((i % 3) + 1),
-          x,
-          y,
-          scale,
-        );
-      }
-    }
-  }
+  decorateCoasts(f);
   stampMap("mill", ...islands[0].point(27, -30), f * 0.9);
   stampMap("keep", ...islands[1].point(94, -28), f * 0.83);
   flies = Array.from({ length: 112 }, () => [R(W), R(H), R(8)]);
@@ -502,7 +589,9 @@ function scenery() {
         line(x, y, x + j * 4, y - 2 + sin(globalTime * 5 + i) * 2, "#334c77");
     }
   }
+  skyRocks();
   c.drawImage(land, 0, 0);
+  if(!portrait&&profile.quality>0)icon(W*.505+sin(clock*.39)*12,H*.31+cos(clock)*4,.78*f,airship);
   stampMap(
     "rotor" + (floor(clock * 11) % 12),
     ...islands[0].point(27, -52),
@@ -616,6 +705,7 @@ function campaign() {
   if (portrait) return phoneHeader();
   topBar();
   languageButtons(10, 49, 43, 31);
+  nightButton(W-137,H-100,121,34);
   const mx = (W - 115) / 2,
     w = min(300, W - 470);
   panel(mx - w / 2, 10, w, 35);

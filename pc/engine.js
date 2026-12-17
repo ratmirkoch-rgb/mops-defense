@@ -12,6 +12,10 @@ const zone = (n) => Math.floor((n - 1) / 10),
 function loadProfile(old) {
   const p = {
     v: 4,
+    tokens: 30,
+    arms: [1],
+    arm: 1,
+    sector: 1,
     stars: Array(100).fill(0),
     rank: 0,
     skin: 1,
@@ -52,6 +56,10 @@ function loadProfile(old) {
         .filter((i) => Number.isInteger(i) && i > 0 && i <= b),
     ),
   ];
+  if (Number.isInteger(old.tokens)) p.tokens = clamp(old.tokens, 0, 99999999);
+  p.arms = [...new Set([1, ...list(old.arms, 6)])];
+  if (p.arms.includes(old.arm)) p.arm = old.arm;
+  if (Number.isInteger(old.sector)) p.sector = clamp(old.sector, 1, 3);
   p.gold = clamp(Math.floor(+old.gold || 0), 0, 99999999);
   p.stars = p.stars.map((_, i) =>
     clamp(Math.floor(+old.stars?.[i] || 0), 0, 3),
@@ -123,6 +131,7 @@ class Battle {
   constructor(n, p) {
     this.n = n;
     this.p = p;
+    this.cards = B.cards;
     this.path = route(n);
     this.len = this.path.at(-1).d;
     this.maxHP = this.hp = 100 + 14 * p.rank;
@@ -256,12 +265,12 @@ class Battle {
     if (
       !this.free(x, y) ||
       !this.p.deck.includes(i) ||
-      this.coins < B.cards[i][3] ||
+      this.coins < this.cards[i][3] ||
       this.over ||
       this.paused
     )
       return;
-    let cost = B.cards[i][3];
+    let cost = this.cards[i][3];
     this.coins -= cost;
     const t = {
       x,
@@ -282,7 +291,7 @@ class Battle {
     return t;
   }
   upCost(t) {
-    return Math.floor(B.cards[t.card][3] * t.rank * 0.81);
+    return Math.floor(this.cards[t.card][3] * t.rank * 0.81);
   }
   fixCost(t) {
     return Math.ceil((t.max - t.hp) * 0.16);
@@ -755,7 +764,7 @@ class Battle {
     }
     if ((this.wait -= dt) <= 0 && this.queue.length) {
       let q = this.spawn(this.queue.shift());
-      if (!this.queue.length && !isBoss(this.n)) {
+      if (!this.zombie && !this.queue.length && !isBoss(this.n)) {
         q.hp = q.life = Math.floor(
           (150 + this.n * 27) * (0.55 + 0.15 * this.wave),
         );
@@ -763,7 +772,9 @@ class Battle {
         q.elite = true;
         q.volley = 5.5;
       }
-      this.wait = Math.max(0.38, 0.77 - this.n * 0.0026 - this.wave * 0.05);
+      this.wait = this.zombie
+        ? 0.72 - this.wave * 0.065
+        : Math.max(0.38, 0.77 - this.n * 0.0026 - this.wave * 0.05);
     }
     for (let j = 0, end = this.units.length; j < end; j++) {
       const e = this.units[j];
@@ -787,12 +798,13 @@ class Battle {
     if (!this.units.length && !this.queue.length) {
       this.running = false;
       this.say("clear");
-      if (this.wave === 3) {
+      if (this.wave === (this.zombie ? 5 : 3)) {
         const p = this.p,
           n = this.n;
         this.over = "won";
         this.stars =
           this.hp === this.maxHP ? 3 : this.hp >= this.maxHP * 0.5 ? 2 : 1;
+        if (this.zombie) return;
         this.reward = Math.floor(reward(n) * (p.stars[n - 1] ? 0.22 : 1));
         p.gold += this.reward;
         p.stars[n - 1] = Math.max(p.stars[n - 1], this.stars);
@@ -801,7 +813,7 @@ class Battle {
         for (const t of this.towers)
           t.hp = Math.min(t.max, t.hp + Math.ceil(t.max * 0.35));
         this.wave++;
-        this.coins += 25 + Math.floor(0.65 * this.n);
+        this.coins += this.zombie ? 43 : 25 + Math.floor(0.65 * this.n);
         this.gas -= 5;
         if (this.p.dog === 5) this.hp = Math.min(this.maxHP, this.hp + 8);
       }

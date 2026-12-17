@@ -6,6 +6,11 @@ local B = require(Rep:WaitForChild("Pug"):WaitForChild("Book"))
 local V = require(script.Parent:WaitForChild("View"))
 local Pixels = require(script.Parent:WaitForChild("Pixels"))
 local event = Rep:WaitForChild("PugEvent")
+local Viewport = require(script.Parent:WaitForChild("Viewport"))
+local Backdrop = require(script.Parent:WaitForChild("Backdrop"))
+local Sound = require(script.Parent:WaitForChild("Soundboard"))
+local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 local gui = Instance.new("ScreenGui")
 gui.Name = "PugDefense"
 gui.ResetOnSpawn = false
@@ -27,16 +32,19 @@ canvas.AnchorPoint = Vector2.new(0.5, 0.5)
 canvas.Position = UDim2.fromScale(0.5, 0.5)
 canvas.Size = UDim2.fromOffset(1280, 720)
 canvas.BackgroundTransparency = 1
-canvas.ClipsDescendants = true
+canvas.ClipsDescendants = false
 canvas.Parent = bg
 local scale = Instance.new("UIScale")
 scale.Parent = canvas
 local ui = game:GetService("GuiService")
+local view = Viewport.measure(1280, 720, 0, 0, 0, 0)
 local function resize()
 	local tl, br = ui:GetGuiInset()
 	local size = bg.AbsoluteSize
-	canvas.Position = UDim2.new(0.5, (tl.X - br.X) * 0.5, 0.5, (tl.Y - br.Y) * 0.5)
-	scale.Scale = math.max(0.01, math.min((size.X - tl.X - br.X) / 1280, (size.Y - tl.Y - br.Y) / 720))
+	if size.X < 1 or size.Y < 1 then return end
+	view = Viewport.measure(size.X, size.Y, tl.X, tl.Y, br.X, br.Y)
+	canvas.Position = UDim2.fromOffset(view.ox + 640 * view.scale, view.oy + 360 * view.scale)
+	scale.Scale = view.scale
 end
 bg:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 ui:GetPropertyChangedSignal("TopbarInset"):Connect(resize)
@@ -52,7 +60,16 @@ local function color(hex)
 	return cache[hex]
 end
 local function item(isText, x, y, w, h)
-	if w <= 0 or h <= 0 or x + w < 0 or x > 1280 or y + h < 0 or y > 720 then return end
+	if
+		w <= 0
+		or h <= 0
+		or x + w < view.left
+		or x > view.left + view.width
+		or y + h < view.top
+		or y > view.top + view.height
+	then
+		return
+	end
 	layer += 1
 	local pool = pools[isText]
 	pool.count += 1
@@ -132,8 +149,12 @@ local function text(x, y, w, h, str, size, col)
 		o.size = size
 	end
 end
-local g = {
+local g: { [string]: any } = {
 	screen = "map",
+	touch = Input.TouchEnabled,
+	loading = true,
+	sound = true,
+	fallen = {},
 	buttons = {},
 	zoom = 2 / 3,
 	x = 0,
@@ -163,27 +184,34 @@ local ok, atlas = pcall(function()
 	return texture(Pixels.atlas())
 end)
 if ok then
-	local key, background
+	local fetch = Backdrop.loader()
+	local key, background, high
 	function g.scene(name, build)
-		if name == key then return g.ground end
+		local original = fetch(name)
+		if name == key and (high or not original) then
+			if high and not g.b and g.sel <= g.profile.level then fetch("level" .. g.sel) end
+			return g.ground
+		end
 		if background then
 			background.object:Destroy()
 			background = nil
 		end
 		g.ground = nil
-		local bitmap = build()
+		local bitmap = original or build()
 		local allocated, result = pcall(texture, bitmap)
 		if not allocated then
 			g.scene = nil
+			g.image = nil
 			return nil
 		end
 		key = name
+		high = original ~= nil
 		background = result
 		g.ground = bitmap
-		bitmap.pixels = nil
+		if not high then bitmap.pixels = nil end
 		return bitmap
 	end
-	function g.image(img, x, y, w, h)
+	function g.image(img, x, y, w, h, flip)
 		local o = item("texture", x, y, w, h)
 		if not o then return end
 		local source = if img == g.ground then background else atlas
@@ -191,9 +219,10 @@ if ok then
 			o.node.ImageContent = source.content
 			o.source = source
 		end
-		if o.img ~= img then
-			o.node.ImageRectOffset = Vector2.new(img.x or 0, img.y or 0)
-			o.node.ImageRectSize = Vector2.new(img.w, img.h)
+		if o.img ~= img or o.flip ~= flip then
+			o.flip = flip
+			o.node.ImageRectOffset = Vector2.new(img.x or 0, if flip then img.h else img.y or 0)
+			o.node.ImageRectSize = Vector2.new(img.w, if flip then -img.h else img.h)
 			o.img = img
 		end
 	end
@@ -203,25 +232,23 @@ end
 local terrainCache = {}
 function g.drawTerrain(n, x, y, z, paint)
 	local c = terrainCache
-	if c.n == n and c.x == x and c.y == y and c.z == z then
+	if c.view == view and c.n == n and c.x == x and c.y == y and c.z == z then
 		pools[false].count = c.count
 		layer = c.count
 	else
 		paint()
-		terrainCache = { n = n, x = x, y = y, z = z, count = pools[false].count }
+		terrainCache = { view = view, n = n, x = x, y = y, z = z, count = pools[false].count }
 	end
 end
 local function draw()
+	g.viewport = view
 	if not g.b then terrainCache.n = nil end
 	layer = 0
 	for _, pool in pairs(pools) do
 		pool.count = 0
 	end
-	if g.profile then
-		V.draw(g, rect, text)
-	else
-		text(140, 310, 1000, 100, "Мопс на страже  •  Загрузка…", 35, "FFDA5B")
-	end
+	g.loading = not g.profile or (g.time < 1.35 and not g.skip)
+	V.draw(g, rect, text)
 	for _, pool in pairs(pools) do
 		for i = pool.count + 1, pool.used do
 			pool[i].node.Visible = false
@@ -266,7 +293,14 @@ local function navigate(s)
 end
 event.OnClientEvent:Connect(function(v)
 	local first = not g.profile
-	if first then focusLevel(v.profile.level) end
+	if first then
+		focusLevel(v.profile.level)
+		g.sector = v.profile.sector
+		g.armPick = v.profile.arm
+		g.en = v.profile.language == "en"
+			or (v.profile.language == nil and Players.LocalPlayer.LocaleId:sub(1, 2) == "en")
+		g.sound = v.profile.sound ~= false
+	end
 	if v.seq ~= g.seq then
 		g.seq = v.seq
 		tell(v.msg or "")
@@ -280,6 +314,7 @@ event.OnClientEvent:Connect(function(v)
 		g.pending = nil
 	end
 	if g.profile and v.profile.rank ~= g.profile.rank then g.choice = v.profile.skin end
+	if g.sound and v.b and g.b and g.b.over == "" and v.b.over ~= "" then Sound.play(v.b.over) end
 	g.previous = nil
 	if v.b then
 		if g.b and g.b.n == v.b.n and v.b.running and not v.b.paused and g.b.wave == v.b.wave then
@@ -289,19 +324,45 @@ event.OnClientEvent:Connect(function(v)
 				g.previous[unit[1]] = unit
 			end
 		end
-		if not g.b or v.b.n ~= g.b.n or g.b.over ~= "" and v.b.over == "" then
-			g.path = B.path(v.b.n)
+		if not g.b or v.b.zombie ~= g.b.zombie or v.b.n ~= g.b.n or g.b.over ~= "" and v.b.over == "" then
+			g.path = B.path(if v.b.zombie then B.sectors[v.b.sector][2] else v.b.n)
 			resetCamera()
 			g.focus = nil
 			g.build = nil
 			g.fx = {}
+			g.fallen = {}
+		end
+		if g.focus and g.b then
+			local before = g.b.towers[g.focus]
+			g.focus = nil
+			for i, tower in ipairs(v.b.towers) do
+				if before and tower.id == before.id then g.focus = i end
+			end
+		end
+		if g.sound and v.b.contact then
+			local level = v.b.n
+			task.delay(0.1, function()
+				if g.sound and g.b and g.b.n == level then Sound.play(v.b.contact) end
+			end)
 		end
 		if #v.b.fx > 0 then
+			for _, e in ipairs(v.b.fx) do
+				if g.sound then Sound.play(e[1], e[7]) end
+				if e[1] == "fall" or e[1] == "ruins" then
+					table.insert(g.fallen, { kind = e[1], x = e[2], y = e[3], i = e[4], id = e[5], at = g.time })
+					if #g.fallen > 28 then table.remove(g.fallen, 1) end
+				end
+			end
 			g.fx = v.b.fx
 			g.lastFx = g.time
 		end
 	elseif g.b then
-		navigate("map")
+		if g.b.zombie then
+			navigate("hq")
+			g.armPick = v.profile.arm
+		else
+			navigate("map")
+		end
 		focusLevel(v.profile.level)
 	end
 	g.profile = v.profile
@@ -309,7 +370,19 @@ event.OnClientEvent:Connect(function(v)
 end)
 local function action(cmd, i, j, x, y)
 	local p, b = g.profile, g.b
-	if cmd == "select" then
+	if cmd == "sound" then
+		g.sound = not g.sound
+		send("sound", g.sound)
+	end
+	if cmd == "lang" then
+		g.en = not g.en
+		send("lang", if g.en then "en" else "ru")
+		return
+	end
+	if g.sound then Sound.play("tap") end
+	if cmd == "sound" then
+		return
+	elseif cmd == "select" then
 		g.sel = i
 	elseif cmd == "region" then
 		g.region = math.clamp(g.region + i, 1, 10)
@@ -365,6 +438,26 @@ local function action(cmd, i, j, x, y)
 			g.choice = i
 			g.page = math.floor((i - 1) / 10)
 		end
+	elseif cmd == "hq" then
+		navigate("hq")
+		g.sector = p.sector
+		g.armPick = p.arm
+	elseif cmd == "location" then
+		g.sector = (g.sector - 1 + i) % 3 + 1
+	elseif cmd == "browse" then
+		g.armPick = (g.armPick - 1 + i) % 6 + 1
+	elseif cmd == "browseTo" then
+		g.armPick = i
+	elseif cmd == "leaveHQ" then
+		send("map")
+	elseif cmd == "zombie" then
+		g.help = false
+		g.focus = nil
+		g.build = nil
+		g.fx = {}
+		g.fallen = {}
+		resetCamera()
+		send("zombie", g.sector)
 	elseif cmd == "start" then
 		if i <= p.level then
 			g.help = false
@@ -378,14 +471,15 @@ local function action(cmd, i, j, x, y)
 	elseif cmd == "pick" then
 		g.build = if g.build == j then nil else j
 		g.focus = nil
-	elseif cmd == "sell" then
-		g.focus = nil
-		send(cmd, i)
+	elseif cmd == "sell" or cmd == "upgrade" or cmd == "repair" then
+		if b and b.towers[i] then send(cmd, i, j) end
+		if cmd == "sell" then g.focus = nil end
 	elseif cmd == "zoom" then
 		zoom(i, 640, 360)
 	elseif cmd == "resetcam" then
 		resetCamera()
 	elseif cmd == "mini" then
+		x, y = 640 + (x - 640) / view.hud, (y + view.padY) / view.hud
 		pan((x - (g.miniX or 1058)) / 0.098 - 640 / g.zoom, (y - 97) / 0.088 - 360 / g.zoom)
 	else
 		send(cmd, i)
@@ -396,6 +490,7 @@ local function point(v)
 	return (v.X - a.X) / scale.Scale, (v.Y - a.Y) / scale.Scale
 end
 local drag = nil
+local pinch = nil
 local function canMove()
 	return g.b and g.b.over == "" and not g.b.paused and not g.help
 end
@@ -408,6 +503,7 @@ local function click(x, y)
 		end
 	end
 	if not canMove() then return end
+	x, y = Viewport.unproject(view, x, y)
 	x = math.round(x / g.zoom + g.x)
 	y = math.round(y / g.zoom + g.y)
 	if g.build then
@@ -426,9 +522,30 @@ end
 local types = Enum.UserInputType
 Input.InputBegan:Connect(function(obj, processed)
 	if processed or not g.profile then return end
+	if g.loading then
+		g.skip = true
+		return
+	end
 	local k = obj.UserInputType
 	if k == types.MouseButton1 or k == types.Touch then
-		if drag then return end
+		if drag then
+			if
+				k == types.Touch
+				and drag.obj.UserInputType == types.Touch
+				and not drag.locked
+				and not pinch
+				and canMove()
+			then
+				pinch = {
+					one = drag.obj,
+					two = obj,
+					span = math.max((drag.obj.Position - obj.Position).Magnitude, 1),
+					start = g.zoom,
+				}
+				drag.move = true
+			end
+			return
+		end
 		local x, y = point(obj.Position)
 		local locked = false
 		for _, a in ipairs(g.buttons) do
@@ -460,23 +577,38 @@ Input.InputBegan:Connect(function(obj, processed)
 end)
 Input.InputChanged:Connect(function(obj, processed)
 	if not canMove() then return end
+	if pinch then
+		local a, b = pinch.one.Position, pinch.two.Position
+		local u, v = Viewport.unproject(view, point((a + b) * 0.5))
+		zoom(3 * (pinch.start * (a - b).Magnitude / pinch.span - g.zoom), u, v)
+		return
+	end
 	if obj.UserInputType == types.MouseWheel and not processed then
-		zoom(obj.Position.Z, point(Input:GetMouseLocation()))
+		zoom(obj.Position.Z, Viewport.unproject(view, point(Input:GetMouseLocation())))
 	elseif drag and not drag.locked and (obj == drag.obj or obj.UserInputType == types.MouseMovement) then
 		local x, y = point(obj.Position)
 		local dx, dy = x - drag.x, y - drag.y
 		if dx * dx + dy * dy > 42 then drag.move = true end
 		if drag.move then
 			if g.zoom <= 0.67 then
-				zoom(1, drag.x, drag.y)
+				zoom(1, Viewport.unproject(view, drag.x, drag.y))
 				drag.u = g.x
 				drag.v = g.y
 			end
-			pan(drag.u - dx / g.zoom, drag.v - dy / g.zoom)
+			pan(drag.u - dx * 1280 / view.width / g.zoom, drag.v - dy * 720 / view.fieldH / g.zoom)
 		end
 	end
 end)
+Input.WindowFocusReleased:Connect(function()
+	drag = nil
+	pinch = nil
+end)
 Input.InputEnded:Connect(function(obj)
+	if pinch and (obj == pinch.one or obj == pinch.two) then
+		drag = nil
+		pinch = nil
+		return
+	end
 	if
 		not drag
 		or not (
@@ -507,6 +639,9 @@ Run.RenderStepped:Connect(function(dt)
 	end
 	if elapsed < 1 / (if g.image then 30 else 18) then return end
 	elapsed = 0
+	while g.fallen[1] and g.time - g.fallen[1].at > 4.2 do
+		table.remove(g.fallen, 1)
+	end
 	if g.time - g.lastFx > 0.25 then g.fx = {} end
 	if g.build and Input.MouseEnabled then
 		g.cursorX, g.cursorY = point(Input:GetMouseLocation())
