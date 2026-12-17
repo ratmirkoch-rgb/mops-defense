@@ -118,3 +118,54 @@ for sector = 1, 3 do
 	end
 end
 print("PASS • profile, ammo, automatic gate defense, reload, pause, 18 weapon/sector pairs")
+
+g = E.new({v=1, tokens=320})
+for i=1,4 do
+	act("buyKit",i)
+	act("buyKit",i)
+end
+assert(#g.p.kits==4 and g.p.tokens==0)
+g = E.new(g.p)
+for sector=1,3 do
+	for stage=1,6 do
+		act("zombie",sector,stage)
+		local id = (sector-1)*6+stage
+		assert(g.b.levelId==id and #g.b.kits==4)
+		g.b.wave=5
+		act("launch")
+		assert(table.find(g.b.queue,7))
+		g.b.queue={}
+		g.b.units={}
+		step()
+		assert(g.b.over=="won" and g.p.nightStars[id]==3)
+	end
+end
+g=E.new(g.p)
+assert(g.p.mission==6 and g.p.nightStars[18]==3 and #g.p.kits==4)
+print("PASS • 18 sorties, defense purchases, rewards and saved stars")
+
+g = E.new({v=1, tokens=5000, kits={4}})
+assert(g.p.loadout[4]==4)
+for id, kit in ipairs(B.kits) do
+	local before = g.p.tokens
+	act("buyKit",id)
+	act("buyKit",id)
+	assert(g.p.tokens==before-(if id==4 then 0 else kit.cost))
+	assert(g.p.loadout[kit.slot]==id)
+	if kit.slot==4 then
+		act("zombie",1,1)
+		build(1,270,350)
+		build(2,540,505)
+		build(3,360,479)
+		build(4,412,603)
+		assert(g.b.towers[4].hp==kit.hp)
+		act("launch")
+		for tick=1,900 do step() end
+		act("map")
+	end
+end
+local balance = g.p.tokens
+act("buyKit",8)
+g = E.new(g.p)
+assert(g.p.tokens==balance and #g.p.kits==20 and g.p.loadout[4]==8)
+print("PASS • 20 defenses, 5 loadouts, migration and free swaps")

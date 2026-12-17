@@ -35,6 +35,8 @@ const { chromium } = require('playwright');
  capture("ranger",35,32,21,29,ranger);
  for(let i=1;i<=4;i++)for(let r=1;r<=3;r++)
     capture("gun"+i+"r"+r,46,38,23,32,()=>nightGun(i,r));
+ for(let i=1;i<B.kits.length;i++)for(let r=1;r<=3;r++)
+    capture("kit"+i+"r"+r,46,38,23,32,()=>nightGun(B.kits[i].slot,r,i));
  for(let i of [1,2,7,9,14]){
     for(let f=0;f<=1;f++) capture("dead"+i+"f"+f,26,34,13,29,()=>walker(i,f));
     capture("fallen"+i,36,26,18,13,()=>{c.rotate(-Math.PI/2);c.translate(0,12);walker(i,0)});

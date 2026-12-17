@@ -143,7 +143,100 @@ function checkpoint() {
         slab(x + j * 3 + k * 10, j * 5 - 6, 11, 6, "#816447", "#ddaf6b");
   }
 }
-function nightGun(i, rank = 1) {
+function defenseDetail(id) {
+  const ice = "#81edff", fire = "#ff7352", lime = "#9fee56", violet = "#cf88ff";
+  switch (id) {
+    case 5:
+      slab(-22, -21, 22, 4, coal, edge);
+      slab(-10, -26, 13, 6, steel, fire);
+      b(-9, -24, 4, 3, fire);
+      break;
+    case 6:
+      slab(-14, -31, 14, 9, "#2484b0", ice);
+      slab(4, -23, 8, 15, "#139eaa", ice);
+      b(6, -19, 3, 8, cream);
+      break;
+    case 7:
+    case 11:
+      el(0, -4, 18, 6, coal);
+      el(0, -5, 16, 5, id === 7 ? "#639830" : "#403455");
+      for (const x of [-10, -2, 6])
+        slab(x, -10 - x % 3, 5, 4, id === 7 ? lime : violet, cream);
+      break;
+    case 8:
+      for (let x = -17; x < 17; x += 7) {
+        line(x, -11, x - 4, -22, coal, 5);
+        line(x, -13, x - 4, -22, edge, 3);
+      }
+      break;
+    case 9:
+      for (const y of [-23,-19,-15]) slab(-22, y, 18, 4, coal, amber);
+      slab(-16,-23,4,13,steel,edge);
+      el(5,-16,7,7,coal);
+      el(5,-17,5,5,amber);
+      break;
+    case 10:
+      for (const x of [-14,-6,2]) {
+        slab(x,-27,8,16,"#7f482f",amber);
+        b(x+2,-25,4,5,coal);
+      }
+      break;
+    case 12:
+      slab(-11,-22,22,18,"#266156",mint);
+      b(-2,-20,5,13,cream);
+      b(-6,-16,13,5,cream);
+      break;
+    case 13:
+      for (const y of [-25,-16]) slab(-22,y,23,5,"#5c408d",violet);
+      b(-20,-20,19,3,"#fbd9ff");
+      slab(-2,-26,11,17,steel,violet);
+      break;
+    case 14:
+    case 17: {
+      const col = id === 14 ? violet : ice;
+      slab(-5,-28,11,20,steel,col);
+      for (const y of [-24,-19,-14]) slab(-9,y,19,4,coal,col);
+      el(0,-26,6,5,col);
+      b(-3,-29,5,3,cream);
+      if (id === 17) line(-5,-27,-17,-18,ice,2);
+      break;
+    }
+    case 15:
+      for (const x of [-11,0,11]) {
+        el(x,-9,7,7,steel);
+        for (let k=0;k<8;k++)
+          b(x+round(6*cos(k*.785))-1,-10+round(6*sin(k*.785)),3,3,edge);
+        el(x,-9,3,3,fire);
+      }
+      break;
+    case 16:
+      for (const x of [-18,-6,6]) {
+        slab(x,-24,12,23,"#476887","#adc6ee");
+        slab(x+3,-21,6,16,steel,edge);
+      }
+      break;
+    case 18:
+      line(4,-13,-10,-26,coal,14);
+      line(4,-13,-10,-26,"#834543",10);
+      slab(-19,-31,17,10,steel,fire);
+      b(-16,-28,11,4,coal);
+      break;
+    case 19:
+      for (const x of [-12,0,12]) {
+        el(x,-5,7,6,coal);
+        el(x,-7,6,4,steel);
+        b(x-2,-11,5,4,fire);
+      }
+      break;
+    case 20:
+      slab(-18,-22,36,19,"#a34038",fire);
+      for (const x of [-15,-9,6,12]) slab(x,-19,4,13,coal,amber);
+      slab(-5,-17,11,9,coal,edge);
+      b(-2,-14,5,3,fire);
+      break;
+  }
+}
+function nightGun(i, rank = 1, kit = 0) {
   el(1, 1, 16, 4, "#12152a92");
   if (i < 3) {
     slab(-10, -10, 21, 12, steel);
@@ -185,6 +278,30 @@ function nightGun(i, rank = 1) {
     for (let j = -16; j < 13; j += 8)
       for (let k = 0; k < 6; k++) b(j + 5 - k, -12 + k, 4, 1, amber);
     for (let x of [-14, 10]) slab(x, -20, 5, 6, "#ff5233", "#ffefac");
+  }
+  if (kit > 4) defenseDetail(kit);
+  else if (kit) {
+    if (i === 1) {
+      slab(-21, -14, 16, 5, steel, mint);
+      b(-22, -15, 3, 6, coal);
+      slab(-6, -24, 12, 6, "#176c75", mint);
+    } else if (i === 2) {
+      slab(-16, -29, 13, 9, "#903c26", amber);
+      b(-14, -27, 8, 3, "#ffdf63");
+      slab(-12, -16, 18, 7, "#b34e28", "#ffae44");
+    } else if (i === 3) {
+      for (const x of [-15, 10]) slab(x, -19, 6, 8, "#138fa3", "#befbff");
+      for (let x = -12; x < 10; x += 8) {
+        line(x, -13, x + 4, -7, "#50ecff", 2);
+        line(x + 4, -7, x + 8, -13, "#c8ffff", 2);
+      }
+    } else {
+      slab(-18, -22, 36, 14, "#778796", "#c5d4db");
+      slab(-20, -25, 40, 6, steel, edge);
+      b(-12, -17, 24, 5, coal);
+      b(-10, -16, 7, 2, mint);
+      b(3, -16, 7, 2, mint);
+    }
   }
   for (let j = 0; j < rank; j++) {
     b(-5 + j * 4, -3, 5, 5, coal);
@@ -429,10 +546,22 @@ function nightButton(x, y, w, h) {
   buttons.at(-1).zombie = true;
 }
 function fieldCards() {
-  return game?.zombie ? book.zCards : book.cards;
+  if (!game?.zombie) return book.cards;
+  if (game.cardBook !== book) {
+    game.cardBook = book;
+    game.labels = book.zCards.map((card, i) => {
+      const kit = book.kits[game.kits[i - 1]];
+      if (!kit) return card;
+      const copy = card.slice();
+      copy[1] = kit.name;
+      copy[9] = kit.desc;
+      return copy;
+    });
+  }
+  return game.labels;
 }
 function gunIcon(i, x, y, s) {
-  if (game.zombie) icon(x + 2, y + 8 * s, 0.6 * s, () => nightGun(i));
+  if (game.zombie) icon(x + 2, y + 8 * s, 0.6 * s, () => nightGun(i, 1, game.kits[i - 1]));
   else icon(x, y, s, () => weapon(i - 1, 0, 0));
 }
 function nightHint(i) {

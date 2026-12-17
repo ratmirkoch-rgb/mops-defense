@@ -1,3 +1,4 @@
+let defenseShop = false, previewKit = 1;
 let previewArm = profile.arm,
   logoTime = 0;
 function splash(p) {
@@ -27,6 +28,7 @@ function splash(p) {
 function openHQ() {
   go("hq");
   previewArm = profile.arm;
+  defenseShop = false;
 }
 function hopArea(d) {
   profile.sector = ((profile.sector - 1 + d + 3) % 3) + 1;
@@ -40,6 +42,37 @@ function armBuy() {
 function tagged(id, ...args) {
   uiButton(...args);
   buttons.at(-1).watch = id;
+}
+function selectMission(n) {
+  profile.sector = Math.ceil(n / 6);
+  profile.mission = (n - 1) % 6 + 1;
+  save();
+}
+function buyDefense() {
+  if (profile.loadout.includes(previewKit)) return;
+  if (!buyKit(profile, previewKit)) return tell(tr("Не хватает жетонов"));
+  tone(442, 0.14, 0.05, 810);
+  save();
+}
+function defensePanel(x, t, w) {
+  const item = book.kits[previewKit];
+  const base = book.zCards[item.slot];
+  label(item.name, x + 13, t + 57, 14, mint, "left");
+  label(base[1] + " • " + base[3] + tr(" монет"), x + w - 13, t + 57, 10, gold, "right");
+  label(item.desc, x + w / 2, t + 77, 11, cream);
+  const step = (w - 17) / 5;
+  for (let id = 1; id < book.kits.length; id++) {
+    const kit = book.kits[id];
+    const u = x + 10 + Math.floor((id - 1) / 4) * step;
+    const y = t + 91 + (kit.slot - 1) * 35;
+    const active = profile.loadout.includes(id);
+    const owned = profile.kits.includes(id);
+    const style = id === previewKit ? 5 : active ? 2 : owned ? 6 : 0;
+    tagged("kit" + id, u, y, step - 3, 33, "", () => (previewKit = id), style);
+    icon(u + 16, y + 24, 0.64, () => nightGun(kit.slot, 1, id));
+    if (active) star(u + step - 17, y + 15, 1.4);
+    else label(owned ? "✓" : kit.cost, u + step - 17, y + 15, 10, owned ? mint : gold);
+  }
 }
 function hq() {
   const a = profile.sector,
@@ -87,34 +120,65 @@ function hq() {
   b(l + 7, y + 6, gw - 14, 4, mint);
   label(tr("ЛОКАЦИЯ") + "   " + a + " / 3", l + 15, y + 25, 11, cream, "left");
   label(z[3], l + gw - 15, y + 25, 11, ["", mint, gold, "#ff8760"][a], "right");
-  c.drawImage(watchScape(a), l + 9, y + 42, gw - 18, 135);
-  icon(l + gw - 48, y + 171, 2.4, () =>
-    walker(a === 3 ? 14 : 1, floor(clock * 3) % 2),
-  );
+  const stage = profile.mission;
+  const offset = (a - 1) * 6;
+  c.drawImage(watchScape(a), l + 9, y + 40, gw - 18, 102);
+  icon(l + gw - 52, y + 137, 2.2, () =>
+    walker([0, 1, 2, 9, 14, 2, 7][stage], floor(clock * 3) % 2));
   for (const k of [-1, 1])
-    tagged(
-      "sector" + k,
-      l + (k < 0 ? 14 : gw - 49),
-      y + 90,
-      35,
-      41,
-      k === 1 ? "›" : "‹",
-      () => hopArea(k),
-      0,
-      23,
-    );
-  label(z[0], l + gw / 2, y + 196, 17, cream);
-  label(
-    z[2] + "  •  +" + z[5] + " " + tr("за волну"),
-    l + gw / 2,
-    y + 217,
-    11,
-    gold,
-  );
+    tagged("sector" + k, l + (k < 0 ? 14 : gw - 49), y + 68, 35, 41,
+      k === 1 ? "›" : "‹", () => hopArea(k), 0, 23);
+  label(z[0], l + gw / 2, y + 58, 15, cream);
+  label(book.missions[offset + stage], l + gw / 2, y + 124, 13, mint);
+  label(book.nightModes[stage] + "  •  +" + (z[5] + stage - 1) + " " + tr("за волну"),
+    l + gw / 2, y + 157, 11, gold);
+  const slot = (gw - 18) / 6;
+  for (let j = 1; j <= 6; j++) {
+    const n = offset + j, u = l + 10 + slot * (j - 1);
+    tagged("mission" + n, u, y + 171, slot - 3, 39, String(n), () => selectMission(n),
+      j === stage ? 3 : profile.nightStars[n - 1] ? 2 : 0, 14);
+    for (let k = 1; k <= 3; k++)
+      star(u + slot / 2 - 2 + (k - 2) * 11, y + 220, 1, k <= profile.nightStars[n - 1]);
+  }
   panel(x, t, hw, 239);
-  b(x + 7, t + 6, hw - 14, 4, "#" + d[7]);
-  label(tr("ОРУЖЕЙНАЯ"), x + 15, t + 25, 11, cream, "left");
-  label(i + " / 6", x + hw - 15, t + 25, 11, zinc, "right");
+  const tab = (hw - 21) / 2;
+  tagged("arms", x + 9, t + 8, tab, 34, tr("ОРУЖЕЙНАЯ"), () => (defenseShop = false), defenseShop ? 0 : 5, 11);
+  tagged("defense", x + 12 + tab, t + 8, tab, 34, tr("Магазин обороны"), () => (defenseShop = true), defenseShop ? 5 : 0, 11);
+  if (defenseShop) defensePanel(x, t, hw);
+  else weaponPanel(x, t, hw, i, d);
+  const owned = profile.arms.includes(i);
+  const active = defenseShop ? profile.loadout.includes(previewKit) : i === profile.arm;
+  const caption = defenseShop
+    ? active ? tr("УСТАНОВЛЕНО")
+      : profile.kits.includes(previewKit) ? tr("ВЫБРАТЬ")
+      : tr("КУПИТЬ") + "  " + book.kits[previewKit].cost
+    : active ? tr("В РУКАХ") : owned ? tr("ВЗЯТЬ") : tr("КУПИТЬ") + "  " + d[1];
+  const py = t + 246;
+  tagged(
+    "buy",
+    v ? l : x,
+    py,
+    v ? hw * 0.46 : hw,
+    43,
+    caption,
+    defenseShop ? buyDefense : armBuy,
+    active ? 4 : 3,
+    defenseShop && v ? 11 : 14,
+  );
+  tagged(
+    "deploy",
+    v ? l + hw * 0.48 : l,
+    py,
+    v ? hw * 0.52 : gw,
+    43,
+    tr("ВЫЛАЗКА") + " " + (offset + stage) + " ›",
+    () => start(1, true),
+    2,
+    16,
+  );
+}
+
+function weaponPanel(x, t, hw, i, d) {
   b(x + 9, t + 42, hw - 18, 73, "#141d31");
   for (let k = 0; k < 8; k++) b(x + 25 + 34 * k, t + 46, 1, 64, "#1d2c44");
   icon(x + hw / 2, t + 79, 2.28, () => armSide(i));
@@ -156,29 +220,4 @@ function hq() {
     );
     icon(u + w / 2, t + 215, 0.57, () => armSide(j));
   }
-  const owned = profile.arms.includes(i),
-    active = i === profile.arm;
-  const py = t + 246;
-  tagged(
-    "buy",
-    v ? l : x,
-    py,
-    v ? hw * 0.46 : hw,
-    43,
-    active ? tr("В РУКАХ") : owned ? tr("ВЗЯТЬ") : tr("КУПИТЬ") + "  " + d[1],
-    armBuy,
-    active ? 4 : 3,
-    14,
-  );
-  tagged(
-    "deploy",
-    v ? l + hw * 0.48 : l,
-    py,
-    v ? hw * 0.52 : gw,
-    43,
-    tr("ВЫЛАЗКА") + "  ›",
-    () => start(1, true),
-    2,
-    16,
-  );
 }

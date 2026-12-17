@@ -47,12 +47,40 @@ function nearestLane(path, x, y) {
   }
   return at;
 }
+function buyKit(p, i) {
+  const item = B.kits[i];
+  if (!item) return false;
+  if (!p.kits.includes(i)) {
+    if (p.tokens < item.cost) return false;
+    p.tokens -= item.cost;
+    p.kits.push(i);
+  }
+  p.loadout[item.slot - 1] = i;
+  return true;
+}
+function nightEnemy(mission, wave, j) {
+  if (mission === 2 && j % 2 === 0) return 2;
+  if (mission === 3 && j % 4 === 0) return 9;
+  if (mission === 4 && j % 7 === 0) return 14;
+  if (mission === 5 && j % 4 === 1) return 2;
+  if (mission === 6 && j % 6 === 0) return wave < 3 ? 9 : 14;
+  if (wave >= 3 && j % 8 === 0) return 14;
+  if (wave >= 2 && j % 5 === 0) return 9;
+  return j % 3 === 0 ? 2 : 1;
+}
 class NightWatch extends Battle {
-  constructor(sector = 1, arm = 1) {
+  constructor(sector = 1, arm = 1, mission = 1, kits = []) {
     super(1, { rank: 0, dog: 0, mods: [], deck: [1, 2, 3, 4] });
     this.zombie = true;
     this.sector = sector;
     this.arm = arm;
+    this.mission = mission;
+    this.levelId = (sector - 1) * 6 + mission;
+    this.kits = [0, 0, 0, 0];
+    for (const id of kits) {
+      if (B.kits[id]) this.kits[B.kits[id].slot - 1] = id;
+    }
+    this.gear = this.kits.map((id) => B.kits[id] || {});
     this.path = route(B.sectors[sector][1]);
     this.len = this.path.at(-1).d;
     this.earned = this.reload = 0;
@@ -66,10 +94,15 @@ class NightWatch extends Battle {
     const w = this.wave;
     if (this.reload > 0 && (this.reload -= dt) <= 0)
       this.ammo = B.arms[this.arm][4];
+    const repair = this.gear[3].repair;
+    if (repair) {
+      for (const t of this.towers)
+        if (t.card === 4) t.hp = Math.min(t.max, t.hp + dt * repair);
+    }
     super.step(dt);
     if (!this.running) {
       if (this.over !== "lost") {
-        const pay = B.sectors[this.sector][5] * (w === 5 ? 3 : 1);
+        const pay = (B.sectors[this.sector][5] + this.mission - 1) * (w === 5 ? 3 : 1);
         this.earned += pay;
         this.onTokens?.(pay);
         this.reload = this.attack = 0;
@@ -82,6 +115,8 @@ class NightWatch extends Battle {
     e.hp = e.life = Math.floor(
       infected[i][0] *
         B.sectors[this.sector][4] *
+        (1 + (this.mission - 1) * 0.045) *
+        (i === 7 && this.mission === 6 ? 1.28 : 1) *
         (i === 7 ? 1 : 0.62 + 0.38 * this.wave),
     );
     e.armor = i === 9 ? e.hp * 0.65 : 0;
@@ -92,17 +127,10 @@ class NightWatch extends Battle {
     const w = this.wave;
     this.running = true;
     this.wait = 0.55;
-    for (let j = 1; j <= 9 + w * 5; j++) {
+    const extra = this.mission === 5 ? 10 : this.mission - 1;
+    for (let j = 1; j <= 9 + w * 5 + extra; j++) {
       if (w === 5 && j === 14) this.queue.push(7);
-      this.queue.push(
-        w >= 3 && j % 8 === 0
-          ? 14
-          : w >= 2 && j % 5 === 0
-            ? 9
-            : j % 3 === 0
-              ? 2
-              : 1,
-      );
+      this.queue.push(nightEnemy(this.mission, w, j));
     }
   }
   plot(i, x, y) {
@@ -130,12 +158,12 @@ class NightWatch extends Battle {
     const t = super.build(i, p.x, p.y);
     if (t) {
       t.s = p.s;
-      t.max = t.hp = [0, 115, 115, 80, 205][i];
+      t.max = t.hp = [0, 115, 115, 80, this.gear[3].hp || 205][i];
     }
     return t;
   }
   range(t) {
-    return this.cards[t.card][4] + (t.card <= 2 ? (t.rank - 1) * 13 : 0);
+    return (this.gear[t.card - 1].range || this.cards[t.card][4]) + (t.card <= 2 ? (t.rank - 1) * 13 : 0);
   }
   fart() {
     if (!this.running || this.gas > 0 || this.paused) return false;
@@ -155,9 +183,9 @@ class NightWatch extends Battle {
     e.stun -= dt;
     e.melee -= dt;
     e.slow -= dt;
-    const [life, v, hit, strength] = infected[e.i];
+    const [, v, hit, strength] = infected[e.i];
     if (e.i === 7) {
-      e.phase = e.hp < life * 0.33 ? 2 : e.hp < life * 0.66 ? 1 : 0;
+      e.phase = e.hp < e.life * 0.33 ? 2 : e.hp < e.life * 0.66 ? 1 : 0;
       if (e.cast > 0) {
         if ((e.cast -= dt) <= 0) {
           this.damage(18 + 5 * e.phase);
@@ -170,10 +198,14 @@ class NightWatch extends Battle {
     }
     if (e.stun > 0) return;
     let wall;
+    const trap = this.gear[2];
     for (const t of this.towers) {
-      if (t.card === 3 && Math.abs(t.s - e.s) < 56) {
-        e.slow = 0.35;
-        this.hurt(e, dt * (10 + 6 * (t.rank - 1)), true, true);
+      if (t.card === 3 && Math.abs(t.s - e.s) < (trap.range || 56)) {
+        e.slow = Math.max(e.slow, trap.slow || 0.35);
+        if (trap.corrode) e.armor = Math.max(0, e.armor - dt * trap.corrode);
+        const heavy = e.i === 7 || e.i === 14;
+        const damage = heavy && trap.heavy ? trap.heavy : trap.damage || 10;
+        this.hurt(e, dt * (damage + 6 * (t.rank - 1)), true, true);
         if (e.hp <= 0) return;
       }
       if (t.card === 4 && t.s - e.s >= -4 && t.s - e.s < 46) wall = t;
@@ -183,10 +215,17 @@ class NightWatch extends Battle {
         e.melee = 1.05;
         this.effect("pop", wall.x, wall.y - 14, 0, 0, "#ffb945", 0.18);
         if (this.guard <= 0) {
-          wall.hp -= strength;
+          const barrier = this.gear[3];
+          wall.hp -= Math.max(1, strength - (barrier.block || 0));
+          if (barrier.reflect) this.hurt(e, barrier.reflect, true);
           wall.flash = 0.18;
           if (wall.hp <= 0) {
             this.towers.splice(this.towers.indexOf(wall), 1);
+            if (barrier.blast) {
+              this.effect("pop", wall.x, wall.y, 0, 0, "#ff7238", 0.75);
+              for (const q of this.units)
+                if (Math.abs(q.s - wall.s) < 145) this.hurt(q, barrier.blast);
+            }
             this.effect("ruins", wall.x, wall.y, 0, 0, "#ffce87", 1.3);
           }
         }
@@ -216,9 +255,11 @@ class NightWatch extends Battle {
       (q) => q.hp > 0 && Math.hypot(q.x - t.x, q.y - t.y) <= r,
     );
     if (!e) return;
-    t.cd = d[6] / (1 + 0.1 * (t.rank - 1));
-    const mortar = t.card === 2,
-      power = d[5] * (1 + 0.77 * (t.rank - 1));
+    const kit = this.gear[t.card - 1];
+    t.cd = (kit.interval || d[6]) / (1 + 0.1 * (t.rank - 1));
+    const mortar = t.card === 2;
+    const radius = kit.radius || (mortar ? 94 : 0);
+    const power = (kit.damage || d[5]) * (1 + 0.77 * (t.rank - 1));
     this.onSound?.("shot", mortar ? 2 : 6, t.x);
     this.effect(
       "shot",
@@ -230,8 +271,21 @@ class NightWatch extends Battle {
       mortar ? 0.26 : 0.11,
     );
     if (mortar) this.effect("pop", e.x, e.y - 8, 0, 0, "#ff9b37", 0.47, 0.19);
-    for (const q of this.units)
-      if (q === e || (mortar && Math.abs(q.s - e.s) < 94)) this.hurt(q, power);
+    this.strike(e, kit, power);
+    if (!radius) return;
+    let hits = 1;
+    for (const q of this.units) {
+      if (q === e || q.hp <= 0 || Math.abs(q.s - e.s) >= radius) continue;
+      this.strike(q, kit, power);
+      if (kit.limit)
+        this.effect("shot", e.x, e.y - 12, q.x, q.y - 12, "#90faff", 0.14);
+      if (++hits === kit.limit) break;
+    }
+  }
+  strike(q, kit, power) {
+    this.hurt(q, power, kit.pierce);
+    if (kit.slow) q.slow = Math.max(q.slow, kit.slow);
+    if (kit.stun) this.stun(q, kit.stun);
   }
   defend() {
     if (this.attack > 0 || this.reload > 0) return;

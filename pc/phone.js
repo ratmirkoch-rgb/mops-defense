@@ -162,7 +162,7 @@ function phoneHud() {
       : g.zombie
         ? selected || !g.running
           ? nightHint(selected)
-          : book.sectors[g.sector][0]
+          : g.levelId + "  •  " + book.missions[g.levelId]
         : selected
           ? tr("Коснись поля для постройки")
           : !g.running && !g.towers.length
@@ -262,7 +262,7 @@ function phoneTurret(t, command) {
     gold,
     "left",
   );
-  label(t.hp + " / " + t.max + " HP", W - 177, y + 22, 13, cream, "left");
+  label(Math.ceil(t.hp) + " / " + t.max + " HP", W - 177, y + 22, 13, cream, "left");
   uiButton(W - 54, y + 4, 42, 39, "×", () => (focus = null), 1, 18);
   const d = (W - 26) / 3;
   for (const [j, [action, title, color]] of [

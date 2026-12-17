@@ -16,6 +16,10 @@ function loadProfile(old) {
     arms: [1],
     arm: 1,
     sector: 1,
+    mission: 1,
+    nightStars: Array(18).fill(0),
+    kits: [],
+    loadout: [0, 0, 0, 0],
     stars: Array(100).fill(0),
     rank: 0,
     skin: 1,
@@ -60,6 +64,16 @@ function loadProfile(old) {
   p.arms = [...new Set([1, ...list(old.arms, 6)])];
   if (p.arms.includes(old.arm)) p.arm = old.arm;
   if (Number.isInteger(old.sector)) p.sector = clamp(old.sector, 1, 3);
+  if (Number.isInteger(old.mission)) p.mission = clamp(old.mission, 1, 6);
+  p.kits = list(old.kits, B.kits.length - 1);
+  // Profiles from 5.4 had a single automatic replacement per slot.
+  for (const id of p.kits) {
+    const slot = B.kits[id].slot - 1;
+    if (!p.loadout[slot] || old.loadout?.[slot] === id) p.loadout[slot] = id;
+  }
+  p.nightStars = p.nightStars.map((_, i) =>
+    clamp(Math.floor(+old.nightStars?.[i] || 0), 0, 3),
+  );
   p.gold = clamp(Math.floor(+old.gold || 0), 0, 99999999);
   p.stars = p.stars.map((_, i) =>
     clamp(Math.floor(+old.stars?.[i] || 0), 0, 3),
@@ -773,7 +787,7 @@ class Battle {
         q.volley = 5.5;
       }
       this.wait = this.zombie
-        ? 0.72 - this.wave * 0.065
+        ? 0.72 - this.wave * 0.065 - (this.mission === 5 ? 0.09 : 0)
         : Math.max(0.38, 0.77 - this.n * 0.0026 - this.wave * 0.05);
     }
     for (let j = 0, end = this.units.length; j < end; j++) {

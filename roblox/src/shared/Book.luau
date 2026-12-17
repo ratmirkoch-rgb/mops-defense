@@ -1,5 +1,29 @@
 -- Shared catalogue. No Robux or external asset IDs.
 local B = {}
+B.missions = {"Ночная смена", "Спринт по шоссе", "Бронеколонна", "Таран у ворот", "Час пик", "Последний рубеж", "Полярная буря", "Ледяной рывок", "Стальная метель", "Сход лавины", "Белая мгла", "Хозяин вершины", "Пыльный закат", "Гонка в ущелье", "Железный караван", "Камнепад", "Песчаная орда", "Ярость каньона"}
+B.nightModes = {"Дозор", "Бегуны", "Броня", "Громилы", "Орда", "Альфа-титан"}
+B.kits = {
+	{ name = "Спарка", cost = 90, desc = "Два ствола • 16 урона", slot = 1, damage = 16 },
+	{ name = "Гаубица", cost = 145, desc = "68 урона • радиус 132", slot = 2, damage = 68, radius = 132 },
+	{ name = "Электросеть", cost = 55, desc = "22 урона в секунду", slot = 3, damage = 22 },
+	{ name = "Бункер", cost = 30, desc = "380 прочности", slot = 4, hp = 380 },
+	{ name = "Снайпер", cost = 105, desc = "74 урона сквозь броню • дальность 325", slot = 1, damage = 74, interval = 1.05, range = 325, pierce = true },
+	{ name = "Криомёт", cost = 95, desc = "Замедляет группу на 1,4 с", slot = 2, damage = 39, slow = 1.4, radius = 110 },
+	{ name = "Кислота", cost = 70, desc = "Снимает броню • 15 урона/с", slot = 3, damage = 15, corrode = 95 },
+	{ name = "Шипы", cost = 45, desc = "Возвращают 28 урона за удар", slot = 4, hp = 270, reflect = 28 },
+	{ name = "Вихрь", cost = 115, desc = "Быстрые очереди • 10 выстр./с", slot = 1, damage = 10, interval = 0.1, range = 172 },
+	{ name = "Кассета", cost = 120, desc = "48 урона • радиус 180", slot = 2, damage = 48, radius = 180, interval = 1.35 },
+	{ name = "Смола", cost = 60, desc = "Замедляет ещё 2 с после выхода", slot = 3, damage = 12, slow = 2, range = 68 },
+	{ name = "Ремпост", cost = 85, desc = "Чинит себя на 9 ед. в секунду", slot = 4, hp = 280, repair = 9 },
+	{ name = "Рельсотрон", cost = 145, desc = "Пробивает броню • до 3 целей", slot = 1, damage = 54, interval = 1.15, range = 274, pierce = true, radius = 86, limit = 3 },
+	{ name = "Импульс", cost = 150, desc = "Оглушает группу на 0,7 с", slot = 2, damage = 52, stun = 0.7, radius = 104, interval = 1.75 },
+	{ name = "Резак", cost = 95, desc = "38 урона/с • узкая полоса", slot = 3, damage = 38, range = 42 },
+	{ name = "Бронещит", cost = 100, desc = "Блокирует 7 урона от каждого удара", slot = 4, hp = 325, block = 7 },
+	{ name = "Тесла", cost = 170, desc = "Разряд по 4 целям • 21 урона", slot = 1, damage = 21, interval = 0.46, range = 190, radius = 144, limit = 4 },
+	{ name = "Осадная", cost = 175, desc = "138 урона • дальность 340", slot = 2, damage = 138, interval = 2.05, range = 340, radius = 75 },
+	{ name = "Фугасы", cost = 130, desc = "Против громил и Титана • 64 урона/с", slot = 3, damage = 16, heavy = 64 },
+	{ name = "Бастион", cost = 110, desc = "Взрыв при разрушении • 190 урона", slot = 4, hp = 310, blast = 190 },
+}
 B.arms = {
 	{
 		"Винтовка «Дозор»",

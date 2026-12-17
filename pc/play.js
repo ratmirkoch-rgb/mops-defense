@@ -108,13 +108,17 @@ function start(n, zombie = false) {
   keep = profile.rank + 1;
   game = (
     zombie
-      ? new NightWatch(profile.sector, profile.arm)
+      ? new NightWatch(profile.sector, profile.arm, profile.mission, profile.loadout)
       : new Battle(n, profile)
   ).prepare();
   nextSound.clear();
   game.onSound = battleSound;
   if (zombie)
     game.onTokens = (pay) => {
+      if (game.over === "won") {
+        const index = game.levelId - 1;
+        profile.nightStars[index] = max(profile.nightStars[index], game.stars);
+      }
       profile.tokens = min(99999999, profile.tokens + pay);
       save();
       if (!game.over) tell(tr("Жетоны") + "  +" + pay);
@@ -462,7 +466,7 @@ function field() {
         game.coins >= fieldCards()[selected][3],
     );
     if (game.zombie)
-      icon(...screenPoint(x, y), z * 0.87, () => nightGun(selected));
+      icon(...screenPoint(x, y), z * 0.87, () => nightGun(selected, 1, game.kits[selected - 1]));
     else icon(mouse[0], mouse[1], z * 1.3, () => weapon(selected - 1, 0, 0));
   }
   for (let t of game.towers) {
@@ -470,7 +474,7 @@ function field() {
     if (x < -50 * z || x > W + 50 * z || y < 0 || y > H + 45 * z) continue;
     icon(x, y, z * 0.75, () => {
       el(7, 3, 19, 6, "#27163750");
-      if (game.zombie) return nightGun(t.card, t.rank);
+      if (game.zombie) return nightGun(t.card, t.rank, game.kits[t.card - 1]);
       tower({ ...t, x: 0, y: 0, type: t.card - 1, level: t.rank });
       rect(-15, 5, 31, 5, ink);
       const k = game.charge(t.card);
@@ -570,7 +574,7 @@ function turretMenu(t) {
       gold,
       "left",
     );
-    label(t.hp + " / " + t.max + " HP", x + 12, y + 27, 10, cream, "left");
+    label(Math.ceil(t.hp) + " / " + t.max + " HP", x + 12, y + 27, 10, cream, "left");
   }
   const command = (a) => () => {
     if (!game.improve(t, a)) {
@@ -648,7 +652,7 @@ function hud() {
   } else
     label(
       g.zombie
-        ? tr("Зомби") + "  •  " + book.sectors[g.sector][0]
+        ? g.levelId + "  •  " + book.missions[g.levelId]
         : tr("Уровень ") + g.n + "   ·   " + book.zones[region + 1][1],
       M,
       24,
@@ -902,13 +906,14 @@ function overlay() {
       y + 1,
       240,
       35,
-      !game.zombie && won && game.n < 100
+      won && (game.zombie ? game.levelId < 18 : game.n < 100)
         ? tr("Следующий уровень")
         : tr("Ещё раз"),
-      () =>
-        game.zombie
-          ? start(1, true)
-          : start(game.n + (!game.zombie && won && game.n < 100 ? 1 : 0)),
+      () => {
+        if (!game.zombie) return start(game.n + (won && game.n < 100 ? 1 : 0));
+        if (won && game.levelId < 18) selectMission(game.levelId + 1);
+        start(1, true);
+      },
       2,
       13,
     );

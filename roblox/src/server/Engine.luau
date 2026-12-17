@@ -16,6 +16,10 @@ function E.new(data)
 		arm = 1,
 		tokens = 30,
 		sector = 1,
+		mission = 1,
+		nightStars = table.create(18, 0),
+		kits = {},
+		loadout = {0, 0, 0, 0},
 		gold = 0,
 		level = 1,
 		rank = 0,
@@ -32,6 +36,23 @@ function E.new(data)
 	if type(data) == "table" and data.v == 1 then
 		if valid(data.tokens, 0, 99999999) then p.tokens = data.tokens end
 		if valid(data.sector, 1, #B.sectors) then p.sector = data.sector end
+		if valid(data.mission, 1, 6) then p.mission = data.mission end
+		if type(data.kits) == "table" then
+			for _, i in ipairs(data.kits) do
+				if valid(i, 1, #B.kits) and not has(p.kits, i) then
+					table.insert(p.kits, i)
+					local slot = B.kits[i].slot
+					if p.loadout[slot] == 0 or (type(data.loadout) == "table" and data.loadout[slot] == i) then
+						p.loadout[slot] = i
+					end
+				end
+			end
+		end
+		if type(data.nightStars) == "table" then
+			for i = 1, 18 do
+				if valid(data.nightStars[i], 0, 3) then p.nightStars[i] = data.nightStars[i] end
+			end
+		end
 		if type(data.arms) == "table" then
 			for _, i in ipairs(data.arms) do
 				if valid(i, 1, #B.arms) and not has(p.arms, i) then table.insert(p.arms, i) end
@@ -91,7 +112,9 @@ local function spawn(b, i, s, child)
 	if not B.isBoss(n) and n > 10 then hp = floor(hp * (1 + math.min(0.38, (n - 10) * 0.006))) end
 	if i == 7 then hp = math.floor(720 + n * 106 + n * n * 0.30) end
 	if b.zombie then
-		hp = floor(infected[i][1] * B.sectors[b.sector][5] * (if i == 7 then 1 else 0.62 + 0.38 * b.wave))
+		local scale = B.sectors[b.sector][5] * (1 + (b.mission - 1) * 0.045)
+		local boss = if b.mission == 6 then 1.28 else 1
+		hp = floor(infected[i][1] * scale * (if i == 7 then boss else 0.62 + 0.38 * b.wave))
 	end
 	local x, y = B.pos(b.path, s)
 	b.nextId += 1
@@ -167,6 +190,9 @@ local function start(g, n, zombie)
 	if zombie then
 		b.zombie = true
 		b.sector = p.sector
+		b.mission = p.mission
+		b.levelId = (b.sector - 1) * 6 + b.mission
+		b.kits = table.clone(p.loadout)
 		b.arm = p.arm
 		b.ammo = B.arms[p.arm][5]
 		b.earned, b.reload = 0, 0
@@ -178,17 +204,25 @@ local function start(g, n, zombie)
 		spawn(b, if n > 8 and j == 0 then 9 else 1, 146 - j * 40)
 	end
 end
+local function nightEnemy(mission, wave, j)
+	if mission == 2 and j % 2 == 0 then return 2 end
+	if mission == 3 and j % 4 == 0 then return 9 end
+	if mission == 4 and j % 7 == 0 then return 14 end
+	if mission == 5 and j % 4 == 1 then return 2 end
+	if mission == 6 and j % 6 == 0 then return if wave < 3 then 9 else 14 end
+	if wave >= 3 and j % 8 == 0 then return 14 end
+	if wave >= 2 and j % 5 == 0 then return 9 end
+	return if j % 3 == 0 then 2 else 1
+end
 local function launch(b)
 	b.running = true
 	local n, w = b.n, b.wave
 	if b.zombie then
 		b.spawn = 0.55
-		for j = 1, 9 + w * 5 do
+		local extra = if b.mission == 5 then 10 else b.mission - 1
+		for j = 1, 9 + w * 5 + extra do
 			if w == 5 and j == 14 then table.insert(b.queue, 7) end
-			table.insert(
-				b.queue,
-				if w >= 3 and j % 8 == 0 then 14 elseif w >= 2 and j % 5 == 0 then 9 elseif j % 3 == 0 then 2 else 1
-			)
+			table.insert(b.queue, nightEnemy(b.mission, w, j))
 		end
 		return
 	end
@@ -334,15 +368,19 @@ local function raid(b, e, dt)
 	e.target = nil
 	return false
 end
+local basic = {}
+local function defense(b, slot)
+	return B.kits[b.kits[slot]] or basic
+end
 local function shamble(b, e, dt)
 	if e.hp <= 0 then return end
 	e.age += dt
 	e.stun -= dt
 	e.slow -= dt
 	e.melee -= dt
-	local life, v, hit, strength = unpack(infected[e.i])
+	local _, v, hit, strength = unpack(infected[e.i])
 	if e.i == 7 then
-		e.phase = if e.hp < life * 0.33 then 2 elseif e.hp < life * 0.66 then 1 else 0
+		e.phase = if e.hp < e.life * 0.33 then 2 elseif e.hp < e.life * 0.66 then 1 else 0
 		if e.cast > 0 then
 			e.cast -= dt
 			if e.cast <= 0 then
@@ -359,10 +397,14 @@ local function shamble(b, e, dt)
 	end
 	if e.stun > 0 then return end
 	local wall
+	local trap = defense(b, 3)
 	for _, t in ipairs(b.towers) do
-		if t.card == 3 and abs(t.s - e.s) < 56 then
-			e.slow = 0.35
-			hurt(b, e, dt * (10 + 6 * (t.rank - 1)), true)
+		if t.card == 3 and abs(t.s - e.s) < (trap.range or 56) then
+			e.slow = max(e.slow, trap.slow or 0.35)
+			if trap.corrode then e.armor = max(0, e.armor - dt * trap.corrode) end
+			local heavy = e.i == 7 or e.i == 14
+			local power = if heavy and trap.heavy then trap.heavy else trap.damage or 10
+			hurt(b, e, dt * (power + 6 * (t.rank - 1)), true)
 			if e.hp <= 0 then return end
 		end
 		if t.card == 4 and t.s - e.s >= -4 and t.s - e.s < 46 then wall = t end
@@ -372,9 +414,17 @@ local function shamble(b, e, dt)
 			e.melee = 1.05
 			fx(b, "pop", wall.x, wall.y - 14, 0, 0, "FFB945")
 			if b.guard <= 0 then
-				wall.hp -= strength
+				local barrier = defense(b, 4)
+				wall.hp -= max(1, strength - (barrier.block or 0))
+				if barrier.reflect then hurt(b, e, barrier.reflect, true) end
 				if wall.hp <= 0 then
 					table.remove(b.towers, table.find(b.towers, wall))
+					if barrier.blast then
+						fx(b, "pop", wall.x, wall.y, 0, 0, "FF7238")
+						for _, q in ipairs(b.units) do
+							if abs(q.s - wall.s) < 145 then hurt(b, q, barrier.blast) end
+						end
+					end
 					fx(b, "ruins", wall.x, wall.y, 0, 0, "FFCE87")
 				end
 			end
@@ -490,16 +540,23 @@ local function move(b, e, dt, p)
 	end
 end
 
+local function strike(b, q, kit, power)
+	hurt(b, q, power, kit.pierce)
+	if kit.slow then q.slow = max(q.slow, kit.slow) end
+	if kit.stun then stun(q, kit.stun) end
+end
 local function attack(b, t, p)
 	if b.zombie then
 		if t.card > 2 then return end
 		local d = B.zCards[t.card]
-		local r = d[4] + (t.rank - 1) * 13
+		local kit = defense(b, t.card)
+		local r = (kit.range or d[4]) + (t.rank - 1) * 13
 		for _, e in ipairs(b.units) do
 			if e.hp <= 0 or (e.x - t.x) ^ 2 + (e.y - t.y) ^ 2 > r * r then continue end
-			t.cd = d[6] / (1 + 0.1 * (t.rank - 1))
+			t.cd = (kit.interval or d[6]) / (1 + 0.1 * (t.rank - 1))
 			local mortar = t.card == 2
-			local power = d[5] * (1 + 0.77 * (t.rank - 1))
+			local radius = kit.radius or (if mortar then 94 else 0)
+			local power = (kit.damage or d[5]) * (1 + 0.77 * (t.rank - 1))
 			fx(
 				b,
 				"shot",
@@ -511,8 +568,15 @@ local function attack(b, t, p)
 				if mortar then 2 else 6
 			)
 			if mortar then fx(b, "pop", e.x, e.y - 8, 0, 0, "FF9B37") end
+			strike(b, e, kit, power)
+			if radius == 0 then break end
+			local hits = 1
 			for _, q in ipairs(b.units) do
-				if q == e or (mortar and abs(q.s - e.s) < 94) then hurt(b, q, power) end
+				if q == e or q.hp <= 0 or abs(q.s - e.s) >= radius then continue end
+				strike(b, q, kit, power)
+				if kit.limit then fx(b, "shot", e.x, e.y - 12, q.x, q.y - 12, "90FAFF") end
+				hits += 1
+				if hits == kit.limit then break end
 			end
 			break
 		end
@@ -739,6 +803,12 @@ function E.step(g, dt)
 	local p = g.p
 	b.time += dt
 	if b.zombie then
+		local repair = defense(b, 4).repair
+		if repair then
+			for _, tower in ipairs(b.towers) do
+				if tower.card == 4 then tower.hp = min(tower.max, tower.hp + dt * repair) end
+			end
+		end
 		if b.reload > 0 then
 			b.reload = max(0, b.reload - dt)
 			if b.reload <= 0 then b.ammo = B.arms[b.arm][5] end
@@ -768,7 +838,7 @@ function E.step(g, dt)
 			captain.elite = true
 			captain.volley = 5.5
 		end
-		b.spawn = if b.zombie then 0.72 - b.wave * 0.065 else max(0.38, 0.77 - b.n * 0.0026 - b.wave * 0.05)
+		b.spawn = if b.zombie then 0.72 - b.wave * 0.065 - (if b.mission == 5 then 0.09 else 0) else max(0.38, 0.77 - b.n * 0.0026 - b.wave * 0.05)
 	end
 	for i = 1, #b.units do
 		move(b, b.units[i], dt, p)
@@ -789,7 +859,7 @@ function E.step(g, dt)
 	end
 	if #b.units + #b.queue == 0 then
 		if b.zombie then
-			local pay = B.sectors[b.sector][6] * (if b.wave == 5 then 3 else 1)
+			local pay = (B.sectors[b.sector][6] + b.mission - 1) * (if b.wave == 5 then 3 else 1)
 			p.tokens = min(p.tokens + pay, 99999999)
 			b.earned += pay
 			b.reload, b.attack, b.ammo = 0, 0, B.arms[b.arm][5]
@@ -799,7 +869,10 @@ function E.step(g, dt)
 		if b.wave == (if b.zombie then 5 else 3) then
 			b.over = "won"
 			b.stars = if b.hp == b.maxHP then 3 elseif b.hp >= b.maxHP * 0.5 then 2 else 1
-			if b.zombie then return end
+			if b.zombie then
+				p.nightStars[b.levelId] = max(p.nightStars[b.levelId], b.stars)
+				return
+			end
 			b.reward = floor(B.reward(b.n) * (if p.stars[b.n] then 0.22 else 1))
 			p.gold += b.reward
 			p.stars[b.n] = max(b.stars, p.stars[b.n] or 0)
@@ -836,6 +909,20 @@ function E.act(g, action, i, j)
 		g.b = nil
 		return
 	end
+	if not b and action == "buyKit" and valid(i, 1, #B.kits) then
+		local kit = B.kits[i]
+		if not has(p.kits, i) then
+			if p.tokens < kit.cost then
+				note(g, "Не хватает жетонов")
+				return
+			end
+			p.tokens -= kit.cost
+			table.insert(p.kits, i)
+		end
+		p.loadout[kit.slot] = i
+		g.dirty = true
+		return
+	end
 	if not b and action == "equipArm" and valid(i, 1, #B.arms) then
 		if not has(p.arms, i) then
 			local cost = B.arms[i][2]
@@ -853,6 +940,7 @@ function E.act(g, action, i, j)
 	if action == "zombie" then
 		if valid(i, 1, #B.sectors) then
 			p.sector = i
+			p.mission = if valid(j, 1, 6) then j else 1
 			g.dirty = true
 		end
 		start(g, 1, true)
@@ -973,6 +1061,7 @@ function E.act(g, action, i, j)
 		local card = if b.zombie then i else p.deck[i]
 		local cost = (if b.zombie then B.zCards else B.cards)[card][3]
 		local hp = if b.zombie then ({ 115, 115, 80, 205 })[card] else 110
+		if b.zombie and card == 4 then hp = defense(b, 4).hp or hp end
 		if cost > b.coins then
 			note(g, "Не хватает монет")
 			return
@@ -1030,6 +1119,9 @@ function E.view(g)
 		local state = {
 			zombie = b.zombie,
 			sector = b.sector,
+			mission = b.mission,
+			levelId = b.levelId,
+			kits = b.kits,
 			arm = b.arm,
 			ammo = b.ammo,
 			reload = b.reload,

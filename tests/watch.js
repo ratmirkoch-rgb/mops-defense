@@ -70,27 +70,60 @@ console.log("PASS: profile, ammo, automatic fire for 18 weapon/sector pairs");
       await press([55, 95]);
       await btn("hq");
       assert(await run('scene==="hq"'));
+      await btn("defense");
+      await btn("kit4");
+      await btn("buy");
+      await btn("buy");
+      assert(await run("profile.kits.length===1 && profile.tokens===0"));
+      await btn("kit1");
+      await btn("buy");
+      assert(await run("profile.kits.length===1 && profile.kits[0]===4"));
+      await btn("mission6");
+      await btn("deploy");
+      assert(await run("game.levelId===6 && game.build(4,206,246).hp===380"));
+      await run("game.wave=5;game.launch();game.queue=[];game.units=[];update(.05);render()");
+      assert(await run("game.over==='won' && profile.nightStars[5]===3 && profile.tokens===45"));
+      await press(await run("[innerWidth/2,innerHeight/2+17*innerHeight/H]"));
+      assert(await run("game.levelId===7"));
+      await run("openHQ();render()");
       await btn("arm1");
       await btn("buy");
-      await btn("sector1");
+      await btn("mission12");
       assert(
-        await run("profile.arm===2&&profile.sector===2&&profile.tokens===0"),
+        await run("profile.arm===2&&profile.sector===2&&profile.tokens===15"),
       );
       await page.reload();
       await press([40, 85]);
       await btn("hq");
       await btn("deploy");
-      assert(await run("game.sector===2&&game.arm===2"));
+      assert(await run("game.levelId===12&&game.arm===2&&game.kits.includes(4)&&profile.nightStars[5]===3"));
       await page.keyboard.press("v");
       assert(await run('!buttons.some(b=>b.watch==="view") && !game.fps'));
       await run("game.launch(); game.units[0].s=game.len-200; game.step(); render()");
       assert(await run("game.running && game.ammo===23"));
+      await run("openHQ();profile.tokens=5000;render()");
+      await btn("defense");
+      for (let id = 1; id <= 20; id++) {
+        await btn("kit" + id);
+        assert.equal(await run("previewKit"), id);
+        await btn("buy");
+      }
+      const balance = await run("profile.tokens");
+      await btn("kit8");
+      await btn("buy");
+      assert.equal(await run("profile.tokens"), balance);
+      await page.reload();
+      await press([40, 85]);
+      await btn("hq");
+      await btn("deploy");
+      assert.deepEqual(await run("game.kits"), [17, 18, 19, 8]);
+      assert(await run("profile.kits.length===20"));
       assert.deepEqual(errors, []);
       await page.close();
       console.log(
         "PASS:",
         touch ? "phone" : "desktop",
-        "intro, HQ, purchase, reload save, automatic fire",
+        "HQ, automatic fire, 20 purchases, free swaps and saves",
       );
     }
   } finally {

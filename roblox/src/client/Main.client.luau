@@ -296,6 +296,7 @@ event.OnClientEvent:Connect(function(v)
 	if first then
 		focusLevel(v.profile.level)
 		g.sector = v.profile.sector
+		g.mission = v.profile.mission
 		g.armPick = v.profile.arm
 		g.en = v.profile.language == "en"
 			or (v.profile.language == nil and Players.LocalPlayer.LocaleId:sub(1, 2) == "en")
@@ -441,23 +442,35 @@ local function action(cmd, i, j, x, y)
 	elseif cmd == "hq" then
 		navigate("hq")
 		g.sector = p.sector
+		g.mission = p.mission
+		g.shopDefense = false
 		g.armPick = p.arm
 	elseif cmd == "location" then
 		g.sector = (g.sector - 1 + i) % 3 + 1
+	elseif cmd == "mission" then
+		g.mission = i
+	elseif cmd == "equipment" then
+		g.shopDefense = i == 2
+	elseif cmd == "inspectKit" then
+		g.kitPick = i
 	elseif cmd == "browse" then
 		g.armPick = (g.armPick - 1 + i) % 6 + 1
 	elseif cmd == "browseTo" then
 		g.armPick = i
 	elseif cmd == "leaveHQ" then
 		send("map")
-	elseif cmd == "zombie" then
+	elseif cmd == "zombie" or cmd == "nextNight" then
+		if cmd == "nextNight" then
+			g.sector = math.floor(b.levelId / 6) + 1
+			g.mission = b.levelId % 6 + 1
+		end
 		g.help = false
 		g.focus = nil
 		g.build = nil
 		g.fx = {}
 		g.fallen = {}
 		resetCamera()
-		send("zombie", g.sector)
+		send("zombie", g.sector, g.mission)
 	elseif cmd == "start" then
 		if i <= p.level then
 			g.help = false

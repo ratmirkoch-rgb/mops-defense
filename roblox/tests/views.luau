@@ -256,6 +256,14 @@ g.screen = "hq"
 g.armPick = 1
 g.sector = 1
 draw("hq")
+g.shopDefense = true
+g.kitPick = 4
+g.mission = 6
+g.sector = 3
+draw("defense")
+g.shopDefense = false
+g.mission = 1
+g.sector = 1
 g.armPick = 4
 g.sector = 2
 draw("arms")

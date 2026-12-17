@@ -336,8 +336,26 @@ local function map()
 		n
 	)
 end
+local function defenseSprite(i, rank)
+	local id = b.kits[i]
+	local sprite = if id > 0 then "kit" .. id else "gun" .. i
+	return sprite .. "r" .. rank
+end
 local function battleCards()
-	return if b and b.zombie then B.zCards else B.cards
+	if not b or not b.zombie then return B.cards end
+	if not g.nightCards or g.nightBook ~= B or g.nightKits ~= b.kits then
+		g.nightCards = table.clone(B.zCards)
+		g.nightBook, g.nightKits = B, b.kits
+		for slot, id in ipairs(b.kits) do
+			local kit = B.kits[id]
+			if not kit then continue end
+			local card = table.clone(B.zCards[slot])
+			card[1], card[9] = kit.name, kit.desc
+			card[4] = kit.range or card[4]
+			g.nightCards[slot] = card
+		end
+	end
+	return g.nightCards
 end
 local function card(x, y, i, w, h, selected, cmd, num)
 	local a = battleCards()[i]
@@ -362,7 +380,7 @@ local function card(x, y, i, w, h, selected, cmd, num)
 		t(x + 4, y + h - 39, w - 8, 26, caption, 16, gold)
 	else
 		if b and b.zombie then
-			A.draw("gun" .. i .. "r1", x + 33, y + 55, 1.25)
+			A.draw(defenseSprite(i, 1), x + 33, y + 55, 1.25)
 		else
 			A.weapon(i, x + 34, y + 39, 4.4)
 		end
@@ -850,7 +868,7 @@ local function field()
 			end
 		end
 		if b.zombie then
-			A.draw("gun" .. o.card .. "r" .. o.rank, u, v, s * 2.08)
+			A.draw(defenseSprite(o.card, o.rank), u, v, s * 2.08)
 		else
 			A.draw("base" .. o.rank, u, v, s * 2)
 			r(u - 7 * s, v - 28 * s, 15 * s, 21 * s, if o.frozen > 0 then "6DF3FF" else c)
@@ -898,7 +916,7 @@ local function field()
 		end
 		r(px - 21 * s, py - 7 * s, 42 * s, 14 * s, col, 0.24)
 		if b.zombie then
-			A.draw("gun" .. g.build .. "r1", px, py, 2.08 * s)
+			A.draw(defenseSprite(g.build, 1), px, py, 2.08 * s)
 		else
 			A.weapon(p.deck[g.build], px, py - 37 * s, 5 * s)
 		end
@@ -1049,7 +1067,7 @@ local function battle()
 			510,
 			56,
 			if b.zombie
-				then B.sectors[b.sector][1] .. tr("   •   Волна ") .. b.wave .. "/5"
+				then b.levelId .. "  " .. B.missions[b.levelId] .. tr("   •   Волна ") .. b.wave .. "/5"
 				else tr("Ур. ")
 					.. b.n
 					.. "   "
@@ -1169,7 +1187,7 @@ local function battle()
 			395,
 			28,
 			"HP "
-				.. o.hp
+				.. math.ceil(o.hp)
 				.. "/"
 				.. o.max
 				.. (
@@ -1340,7 +1358,11 @@ local function dialog()
 				gold
 			)
 			if b.zombie then
-				button(415, 389, 450, 60, tr("Повторить"), 2, "zombie")
+				if b.levelId < 18 then
+					button(415, 389, 450, 60, tr("Следующий уровень"), 2, "nextNight")
+				else
+					button(415, 389, 450, 60, tr("Повторить"), 2, "zombie")
+				end
 			elseif b.n < 100 then
 				button(415, 389, 450, 60, tr("Следующий уровень"), 2, "start", b.n + 1)
 			end
@@ -1381,6 +1403,33 @@ local function vista(area, x, y, s)
 		end
 	end
 end
+local function defensePanel()
+	local i = g.kitPick or 1
+	local item = B.kits[i]
+	local base = B.zCards[item.slot]
+	local owned = table.find(p.kits, i)
+	local active = p.loadout[item.slot] == i
+	t(666, 217, 267, 42, item.name, 26, "88F9BD")
+	t(935, 218, 295, 41, base[1] .. " • " .. base[3] .. tr(" монет"), 19, gold)
+	t(665, 261, 566, 32, item.desc, 19, white)
+	for id, kit in ipairs(B.kits) do
+		local x = 670 + floor((id - 1) / 4) * 113
+		local y = 302 + (kit.slot - 1) * 63
+		local installed = p.loadout[kit.slot] == id
+		local bought = table.find(p.kits, id)
+		local style = if id == i then 3 elseif installed then 2 elseif bought then 5 else 1
+		panel(x, y, 108, 58, style)
+		hit(x, y, 108, 58, "inspectKit", id)
+		A.draw("kit" .. id .. "r1", x + 31, y + 42, 1.16)
+		if installed then
+			A.star(x + 80, y + 27, 2.4, true)
+		else
+			t(x + 55, y + 2, 48, 49, if bought then "✓" else tostring(kit.cost), 18, if bought then "88F9BD" else gold)
+		end
+	end
+	local title = if active then tr("УСТАНОВЛЕНО") elseif owned then tr("ВЫБРАТЬ") else tr("КУПИТЬ") .. "   " .. item.cost
+	button(652, 585, 596, 91, title, if active then 1 else 4, if active then nil else "buyKit", i, nil, 27)
+end
 local function hq()
 	local a = g.sector or p.sector
 	local i = g.armPick or p.arm
@@ -1400,21 +1449,35 @@ local function hq()
 	panel(32, 132, 596, 433)
 	panel(652, 132, 596, 433)
 	r(44, 144, 572, 7, "8FF3BD")
-	r(664, 144, 572, 7, d[8])
+	local stage = g.mission or p.mission
+	local offset = (a - 1) * 6
 	t(52, 151, 234, 50, tr("ЛОКАЦИЯ") .. "  " .. a .. " / 3", 21)
 	t(406, 151, 192, 50, z[4], 21, ({ "8BFABA", "FFD465", "FF8A65" })[a])
 	vista(a, 50, 201, 1.75)
-	r(50, 446, 560, 71, "221D32")
-	r(50, 446, 560, 101, "312639")
-	A.draw("dead" .. (if a == 3 then 14 else 1) .. "f" .. (floor(time * 3) % 2), 541, 430, 4.6)
-	t(50, 451, 560, 51, z[1], 31)
-	t(50, 502, 560, 41, z[3] .. "  •  +" .. z[6] .. " " .. tr("за волну"), 20, gold)
-	t(674, 151, 247, 50, tr("ОРУЖЕЙНАЯ"), 21)
-	t(1059, 151, 160, 50, i .. " / 6", 21, "9BADC9")
-	r(669, 201, 561, 126, "151D31")
-	A.draw("side" .. i, 950, 262, 4)
+	r(50, 384, 560, 165, "312639")
+	A.draw("dead" .. ({1, 2, 9, 14, 2, 7})[stage] .. "f" .. (floor(time * 3) % 2), 500, 377, 3.7)
+	t(50, 207, 560, 52, z[1], 30)
+	t(50, 336, 560, 46, B.missions[offset + stage], 23, "97FFD3")
+	t(50, 389, 560, 43, B.nightModes[stage] .. "  •  +" .. (z[6] + stage - 1) .. " " .. tr("за волну"), 20, gold)
+	for j = 1, 6 do
+		local x = 53 + (j - 1) * 93
+		local id = offset + j
+		local stars = p.nightStars[id]
+		button(x, 437, 85, 68, tostring(id), if stage == j then 4 elseif stars > 0 then 2 else 1, "mission", j, nil, 25)
+		for k = 1, 3 do
+			A.star(x + 42 + (k - 2) * 21, 526, 1.8, k <= stars)
+		end
+	end
 	for _, k in ipairs({ -1, 1 }) do
-		button(if k < 0 then 62 else 539, 296, 60, 78, if k < 0 then "‹" else "›", 1, "location", k, nil, 34)
+		button(if k < 0 then 62 else 539, 260, 60, 78, if k < 0 then "‹" else "›", 1, "location", k, nil, 34)
+	end
+	button(32, 585, 596, 91, tr("ВЫЛАЗКА") .. " " .. (offset + stage) .. "  ›", 2, "zombie", a, nil, 30)
+	button(669, 145, 277, 63, tr("ОРУЖЕЙНАЯ"), if g.shopDefense then 1 else 3, "equipment", 1)
+	button(953, 145, 277, 63, tr("Магазин обороны"), if g.shopDefense then 3 else 1, "equipment", 2, nil, 20)
+	if g.shopDefense then return defensePanel() end
+	r(669, 217, 561, 110, "151D31")
+	A.draw("side" .. i, 950, 272, 3.65)
+	for _, k in ipairs({ -1, 1 }) do
 		button(if k < 0 then 681 else 1157, 228, 60, 74, if k < 0 then "‹" else "›", 1, "browse", k, nil, 34)
 	end
 	t(670, 330, 561, 39, d[1], 27, d[8])
@@ -1430,7 +1493,6 @@ local function hq()
 		hit(x, 483, 87, 63, "browseTo", j)
 		A.draw("side" .. j, x + 44, 513, 1.07)
 	end
-	button(32, 585, 596, 91, tr("ВЫЛАЗКА") .. "  ›", 2, "zombie", a, nil, 30)
 	button(
 		652,
 		585,
